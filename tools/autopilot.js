@@ -1,0 +1,27 @@
+// Testfahrer für die Browserkonsole: hält sich an alle Regeln. window.runRides(n, mode)
+(() => { const v = __vs, { Game, Player, Traffic, Rules, J } = v; const A = Player.agent; const me = { i: 99, wait: 0 }; let conn = null, cs = 0, lane = null;
+  window.pilot = (dt) => { const r = Game.route; const inp = { gas: 0, brake: 0, steer: 0, hand: 0, brakeHeld: true }; if (!r) return inp;
+    if (A.inJ && A.hd !== r[0] && r[0] === A.inJ.d) { /* noch in der Kreuzung */ }
+    const d = r[0], onLane = A.hd === d && !A.inJ, s = onLane ? A.along - J : d.laneLen; let nx = r[1] && d.next.find(c => c.out === r[1]);
+    let pt = {}, tgtV = Math.min(d.limit, 48) / 3.6 * .93; const la = 3.2 + A.v * .45;
+    // Zielpunkt
+    const get = a => { let p = v.routePoint(a, pt); return p; }; let p;
+    if (A.inJ && nx) { let best = 1e9, bi = 0; nx.pts.forEach((q, i) => { const e = Math.hypot(q[0] - A.x, q[1] - A.z); if (e < best) { best = e; bi = i; } }); const want = nx.cl[bi] + la; if (want < nx.len) { let k = 0; while (nx.cl[k] < want) k++; p = { x: nx.pts[k][0], z: nx.pts[k][1] }; } else { const o = nx.out; const e = want - nx.len; p = { x: o.a.x + o.fx * (J + e) + o.rx * 2.1, z: o.a.z + o.fz * (J + e) + o.rz * 2.1 }; } if (nx.mov) tgtV = 5; }
+    else p = get(la);
+    const T = Game.target, D = T.at - A.along; if (r.length === 1 && A.hd === d && D < 14) { p = { x: T.bay.x + T.fx * Math.min(4, 7), z: T.bay.z + T.fz * Math.min(4, 7) }; tgtV = Math.min(tgtV, Math.max(0, (D + 3) * .7)); if (D < -2.2) tgtV = 0; }
+    if (!p) p = { x: A.x - Math.sin(A.h) * 5, z: A.z - Math.cos(A.h) * 5 };
+    if (nx && nx.mov && !A.inJ && d.laneLen - s < 32) { Player.blink = nx.mov === 1 ? 'r' : 'l'; }
+    const err = Math.atan2(Math.sin(Math.atan2(-(p.x - A.x), -(p.z - A.z)) - A.h), Math.cos(Math.atan2(-(p.x - A.x), -(p.z - A.z)) - A.h)); inp.steer = Math.max(-1, Math.min(1, err * 3.2));
+    const cap = g => { tgtV = Math.min(tgtV, g <= .2 ? 0 : Math.sqrt(2 * 3.2 * g)); };
+    if (onLane && nx) { const stop = d.laneLen - 2.6 - s; if (nx.mov) tgtV = Math.min(tgtV, Math.sqrt(25 + 5 * Math.max(0, d.laneLen - s))); if (d.endCtrl === 'rvl' || d.endCtrl === 'yield') tgtV = Math.min(tgtV, Math.sqrt(16 + 5 * Math.max(0, stop))); if (d.endCtrl !== 'free' && stop > -1) { Object.assign(me, { d, s, v: A.v, L: 4 }); A.__me = 1; const w = v.denyReason(Object.assign(A, { d, stopped: me.stopped, wait: me.wait }), nx, stop); if (w) { cap(stop); me.why = w; } if (stop < 1.4 && A.v < .3) { me.wait += dt; me.stopped = true; } } if (nx.out.limit < d.limit) tgtV = Math.min(tgtV, Math.sqrt(64 + 6 * Math.max(0, d.laneLen - s))); }
+    if (lane !== d) { lane = d; me.wait = 0; me.stopped = false; }
+    const zd = onLane ? d : null; if (zd) { const z = v.zebraStop(zd, s, A.v); if (z != null && z > -1) cap(z); }
+    for (const c of Traffic.cars) { const dx = c.x - A.x, dz = c.z - A.z, f = -dx * Math.sin(A.h) - dz * Math.cos(A.h), q = Math.abs(dx * Math.cos(A.h) - dz * Math.sin(A.h)); if (f > 0 && f < 22 && q < (A.inJ ? 1.9 : 1.6) && Math.cos(c.h - A.h) > .2) cap(f - 6.2); }
+    for (const c of v.Peds.list) if (c.st === 'cross') { const dx = c.x - A.x, dz = c.z - A.z, f = -dx * Math.sin(A.h) - dz * Math.cos(A.h), q = Math.abs(dx * Math.cos(A.h) - dz * Math.sin(A.h)); if (f > 0 && f < 14 && q < 2.4) cap(f - 4); }
+    if (A.v < tgtV - .2) inp.gas = Math.min(1, (tgtV - A.v) * .8); else if (A.v > tgtV + .15) inp.brake = Math.min(1, (A.v - tgtV) * 1.2); if (tgtV === 0) { inp.gas = 0; inp.brake = 1; } return inp; };
+  window.runRides = (n, mode, max = 420) => { Game.mode = mode; const out = []; const say = window.speechSynthesis; for (let k = 0; k < n; k++) { Game.begin(k ? Game.target.id : 'werk'); const viol = []; let T = 0, stuck = 0, mstuck = 0, sw = ''; const from = Game.from, to = Game.target.id; while (Game.state !== 'end' && T < max) { const dt = .025, i = window.pilot(dt); v.simulate(dt, i); T += dt; if (A.v < .1) { stuck += dt; if (stuck > mstuck) { mstuck = stuck; sw = me.why; } } else stuck = 0; if (Game.state === 'police') { const j = A.inJ || Rules.lastJ; viol.push(Game.log[Game.log.length - 1].k + '@' + (j ? j.node.key : '') + ' ' + (A.hd && A.hd.edge.key) + ' v' + (A.v * 3.6).toFixed(0) + ' lat' + A.latR.toFixed(1)); Game.openT = -1e9; Game.policeOk(); } } out.push({ r: from + '>' + to, T: Math.round(T), end: Game.state, viol, mstuck: Math.round(mstuck), sw }); } return out; };
+})();
+// Rowdy: missachtet Ampeln, Vorfahrt, Zebrastreifen und Blinker
+window.rowdy = (n, mode) => { const v = __vs, dr = v.Player.agent, orig = v.denyReason, z = v.zebraStop; v.denyReason = () => ''; v.zebraStop = () => null; const o = runRides(n, mode, 200); v.denyReason = orig; v.zebraStop = z; const c = {}; o.forEach(r => r.viol.forEach(q => { const k = q.split('@')[0]; c[k] = (c[k] || 0) + 1; })); return { c, ends: o.map(r => r.end + r.T) }; };
+// Verkehr ohne Spieler: wo staut es sich?
+window.jam = (sec) => { const v = __vs; v.Player.active = false; const m = {}; let mov = 0, k = 0; const st = new Map(); for (let t = 0; t < sec; t += .04) { v.simulateTraffic(.04); for (const c of v.Traffic.cars) { mov += c.v; k++; if (c.v < .15 && c.why !== 'light') { const s = (st.get(c) || 0) + .04; st.set(c, s); if (s > 10 && s < 10.05) { const q = (c.conn ? 'conn@' + c.conn.node.key : 'lane>' + c.d.b.key + ':' + c.d.endCtrl) + ' ' + c.why; m[q] = (m[q] || 0) + 1; } } else st.set(c, 0); } } v.Player.active = true; return { m, vmean: mov / k * 3.6 }; };
