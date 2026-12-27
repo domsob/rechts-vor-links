@@ -85,17 +85,11 @@ const signURL = {}; const signImg = k => signURL[k] || (signURL[k] = signCanvas(
 
 // Gemeinsamer Texturatlas: oben Verkehrsschilder, unten Ladenschilder
 const ATLAS = 4096, ATLH = 4096, atlasUV = {};
-const shopNames = ['Bäckerei Krümel', 'Blumen Lotte', 'Apotheke', 'Buchladen', 'Café Sonne', 'Friseur Schnipp', 'Obst & Gemüse', 'Fahrrad Flitz', 'Schuhe Marie', 'Optik Klar', 'Musikhaus', 'Brezel Max', 'Tierladen', 'Post', 'Käse Karl', 'Nähstube', 'Spielwiese', 'Teestube'];
-const shopCols = ['#b5533c', '#2f7f6d', '#c22f3d', '#355c8c', '#d28a1e', '#7b4a8f', '#4d8a35', '#23759c', '#a63d67', '#3b4a5a', '#6a4a35', '#b9772b', '#3d8f8a', '#e0b000', '#c4681e', '#94558c', '#3f7fbf', '#5d7a3a'];
 function buildAtlas() {
   const cv = document.createElement('canvas'); cv.width = ATLAS; cv.height = ATLH; const c = cv.getContext('2d');
   Object.keys(signDraw).forEach((k, i) => { const x = i % 8 * 256, y = i < 16 ? Math.floor(i / 8) * 256 : 2048 + Math.floor((i - 16) / 8) * 256; c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, 256, 256); c.clip(); signDraw[k](c); c.restore(); atlasUV[k] = [(x + 1) / ATLAS, 1 - (y + 255) / ATLH, (x + 255) / ATLAS, 1 - (y + 1) / ATLH]; });
   Object.keys(panels).forEach((k, i) => { const x = 2048 + i % 4 * 512, y = Math.floor(i / 4) * 256; if (y + 256 > ATLH) throw new Error('Atlas voll'); const f = () => { c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, 512, 256); c.clip(); c.clearRect(0, 0, 512, 256); panels[k](c); c.restore(); }; f(); if (/^(ort|weg_(stadt|dorf|burg|see)|aus|ank)/.test(k) && k !== 'ausfahrt') Ort.redraw.push(f); atlasUV[k] = [(x + 1) / ATLAS, 1 - (y + 255) / ATLH, (x + 511) / ATLAS, 1 - (y + 1) / ATLH]; });
-  const F = '"Trebuchet MS", Verdana, sans-serif';
-  const cell = (key, idx, bg, fg, s) => { const x = idx % 4 * 512, y = 512 + Math.floor(idx / 4) * 128; c.fillStyle = bg; c.fillRect(x, y, 512, 128); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 5; c.strokeRect(x + 9, y + 9, 494, 110); let z = 66; c.font = `bold ${z}px ${F}`; while (c.measureText(s).width > 460) { z -= 2; c.font = `bold ${z}px ${F}`; } txt(c, s, x + 256, y + 68, z, fg, F); atlasUV[key] = [(x + 2) / ATLAS, 1 - (y + 126) / ATLH, (x + 510) / ATLAS, 1 - (y + 2) / ATLH]; };
-  let k = 0; shopNames.forEach((s, i) => cell('shop' + i, k++, shopCols[i], '#fff', s));
-  const tc = { eis: '#e8679a', pizza: '#c0392b', schule: '#2e7d5b', feuer: '#c81e1e', klinik: '#2b7fb8', buch: '#6d4c8f', kino: '#23233a', spiel: '#e8871e', bad: '#1c94c4', bahn: '#1f4e9c', zoo: '#4d8a35', sport: '#2f7d32', rathaus: '#8a5a32', werk: '#e0a100', kiga: '#d6467f', hof: '#8a4a2a', see: '#1c86b8', burg: '#6b6f78', dorf: '#7a4b2a' };
-  targets.forEach(t => { const i = k++, f = () => cell('t_' + t.id, i, tc[t.id], '#fff', t.name); f(); if (t.id === 'burg' || t.id === 'see') Ort.redraw.push(f); });
+  ladenAtlas(c); // Läden und Ziele, siehe 02b_laeden.js
   { const R = Object.entries(atlasUV); for (let i = 0; i < R.length; i++) for (let j = 0; j < i; j++) { const a = R[i][1], b = R[j][1]; if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) throw new Error(`Schilder überlappen im Atlas: ${R[i][0]} und ${R[j][0]}`); } }
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; Ort.atlas = tx; return tx;
 }

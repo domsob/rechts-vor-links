@@ -341,7 +341,7 @@ function locate(x, z, y = null) { // nächste Straße, Kreuzungsbereich, Fahrbah
 for (const e of edges) if (e.kind === 'city' || e.kind === 'land') for (let k = 1; k < e.pts.length; k++) { const a = e.pts[k - 1], b = e.pts[k]; if ((a[1] - RAIL.z) * (b[1] - RAIL.z) < 0) { const t = (RAIL.z - a[1]) / (b[1] - a[1]); e.rail = { at: lerp(e.cl[k - 1], e.cl[k], t) }; } }
 // ---------------------------------------------------------------- Ziele
 const targets = [
-  ['eis', 'Eisdiele', 'zur Eisdiele', 'h2,2', 2], ['pizza', 'Pizzeria', 'zur Pizzeria', 'v4,2', 2], ['schule', 'Schule', 'zur Schule', 'v2,1', 2],
+  ['eis', 'Eisdiele', 'zur Eisdiele', 'h2,2', 3], ['pizza', 'Pizzeria', 'zur Pizzeria', 'v4,2', 2], ['schule', 'Schule', 'zur Schule', 'v2,1', 2],
   ['feuer', 'Feuerwehr', 'zur Feuerwehr', 'v3,0', 2], ['klinik', 'Krankenhaus', 'zum Krankenhaus', 'v6,0', 0], ['buch', 'Bibliothek', 'zur Bibliothek', 'h0,3', 3],
   ['kino', 'Kino', 'zum Kino', 'h4,2', 3], ['spiel', 'Spielzeugladen', 'zum Spielzeugladen', 'h0,4', 3], ['bad', 'Schwimmbad', 'zum Schwimmbad', 'v6,4', 0],
   ['bahn', 'Bahnhof', 'zum Bahnhof', 'h3,5', 3], ['zoo', 'Zoo', 'zum Zoo', 'v0,0', 2], ['sport', 'Fußballstadion', 'zum Fußballstadion', 'h1,5', 1],
@@ -349,7 +349,7 @@ const targets = [
   ['hof', 'Bauernhof', 'zum Bauernhof', 'G4', 3, [-12, 512]], ['see', 'Badesee', 'zum Badesee', 'G3', 2, [560, 300]], ['burg', 'Burg', 'zur Burg', 'G1', 1, [252, -470]], ['dorf', 'Dorfgasthof', 'zum Dorfgasthof', 'GV', 1, [-255, -430]],
 ].map(([id, name, zu, ek, h, at]) => {
   const e = edgeByKey[ek]; if (!e) throw new Error('Kante fehlt ' + ek); let d = e.fw.h === h ? e.fw : e.bw, t0 = d.len / 2; if (at) { const p = project(e, ...at); d = Math.round(p.fx) === DX[h] && Math.round(p.fz) === DZ[h] ? e.fw : e.bw; t0 = d.fwd ? p.along : e.len - p.along; }
-  if (!d.ok) throw new Error('Ziel gegen Einbahnstraße ' + id); const c = pose(d, t0, 0);
+  if (!at && d.h !== h) throw new Error('Ziel quer zur Straße ' + id); if (!d.ok) throw new Error('Ziel gegen Einbahnstraße ' + id); const c = pose(d, t0, 0);
   const t = { id, name, zu, d, edge: e, h, land: !!at, y: c.y, fx: DX[h], fz: DZ[h], rx: -DZ[h], rz: DX[h], at: t0 };
   t.bay = { L: 13, x: c.x + t.rx * (HALF + 1.45), z: c.z + t.rz * (HALF + 1.45) }; d.target = t; return t;
 });

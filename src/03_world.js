@@ -73,11 +73,7 @@ async function buildWorld(scene) {
     for (let f = 0; f < fl; f++) for (let k = 0; k < n; k++) { const wx = -w / 2 + (k + .5) * w / n, y = gh + f * fh + 1.5; windowAt(C, wx, y, d / 2, 1.05, 1.5, { shutter: timber || w / n < 2.5 ? null : sh, flowers: flower && f === 0 }); if (!o.noBack) windowAt(C, wx, y, -d / 2, 1.05, 1.4, { back: true }); }
     for (const sd of [-1, 1]) for (let f = 0; f < fl; f++) if (R() < .75) { const y = gh + f * fh + 1.5; s.add(G.box, '#fff', sd * w / 2, y, 1.2, .1, 1.55, 1.15); (R() < .5 ? C.l : C.g).add(G.box, '#6fa3bf', sd * (w / 2 + .03), y, 1.2, .1, 1.33, .93); }
     if (o.shop != null) {
-      const col = shopCols[o.shop]; s.box('#fffaf0', 0, .3, d / 2, w - 1, 2.55, .16); const dx = R() < .5 ? -w / 2 + 1.7 : w / 2 - 1.7, sg = dx < 0 ? 1 : -1, sw = w - 4.3;
-      C.l.box('#9fd0e6', dx + sg * (sw / 2 + 1), .55, d / 2 + .06, sw, 2, .14); s.box(col, dx + sg * (sw / 2 + 1), .3, d / 2 + .06, sw + .2, .28, .2);
-      s.box(col, dx, .05, d / 2 + .06, 1.2, 2.5, .14); C.l.box('#9fd0e6', dx, .8, d / 2 + .1, .8, 1.5, .12);
-      C.t.add(G.plane, '#fff', 0, gh - .52, d / 2 + .22, Math.min(w - 1.2, 5.4), Math.min(w - 1.2, 5.4) / 4, 1, 0, 0, 0, { uv: atlasUV['shop' + o.shop] }); s.box(col, 0, gh - 1.22, d / 2 + .06, w - .8, 1.42, .2);
-      const nst = Math.round((w - 1) / .7); for (let k = 0; k < nst; k++) s.add(G.box, k % 2 ? '#ffffff' : col, -(w - 1) / 2 + (k + .5) * (w - 1) / nst, gh - 1.45, d / 2 + .75, (w - 1) / nst, .07, 1.45, .32);
+      (World.shops ||= []).push({ x, y: (o.y || 0) + .15, z, ry, w, d, i: o.shop }); ladenfront(C, o.shop, w, d, gh, R() < .5 ? -w / 2 + 1.7 : w / 2 - 1.7);
     } else { s.box('#efe6d4', 0, 0, d / 2 + .02, 1.7, 2.75, .16); s.box(pick(['#7a3b2e', '#2f5d50', '#355c8c', '#8a5a2b']), 0, .1, d / 2 + .08, 1.2, 2.35, .14); C.l.box('#cfe6ee', 0, 1.8, d / 2 + .13, .7, .45, .1); s.box('#c9bfae', 0, 0, d / 2 + .5, 2, .18, .9); s.add(G.box, roof, 0, 2.95, d / 2 + .55, 2.1, .12, 1.1, .2); for (const k of [-1, 1]) if (w > 7) windowAt(C, k * w * .32, 1.75, d / 2, 1.2, 1.4, {}); if (R() < .6 && !o.y) for (const k of [-1, 1]) bushes.push([x + Math.sin(ry) * (d / 2 + .7) + Math.cos(ry) * k * 2, z + Math.cos(ry) * (d / 2 + .7) - Math.sin(ry) * k * 2, .5]); }
     if (!o.modern) {
       const rh = 3 + R() * 1.6, type = R(); (C.r).add(type < .75 ? G.prism : G.hip, roof, 0, H, 0, w + .7, rh, d + 1);
@@ -92,7 +88,7 @@ async function buildWorld(scene) {
     const C = chunk(x, z); for (const k in C) C[k].setBase(x, t.y + .15, z, ry); const s = C.s, w = 22, d = 13; collide(x, z, w, d, ry);
     const sty = { eis: ['#ffd9e6', '#e8679a'], pizza: ['#ffe9c2', '#c0392b'], schule: ['#f7d774', '#2e7d5b'], feuer: ['#e84b3c', '#fff'], klinik: ['#f4fbff', '#2b7fb8'], buch: ['#e4d6f2', '#6d4c8f'], kino: ['#3b3b63', '#ffcf3f'], spiel: ['#ffcf6b', '#e8871e'], bad: ['#bfe9f7', '#1c94c4'], bahn: ['#d8a27a', '#1f4e9c'], zoo: ['#dfeec2', '#4d8a35'], sport: ['#eef3f0', '#2f7d32'], rathaus: ['#f3dfb8', '#8a5a32'], werk: ['#cfd8e0', '#e0a100'], kiga: ['#ffe3ef', '#d6467f'], hof: ['#c0503a', '#8a4a2a'], see: ['#e6f6fb', '#1c86b8'], burg: ['#c9c4b8', '#6b6f78'], dorf: ['#f5ead2', '#7a4b2a'] }[t.id];
     const H = ['klinik', 'rathaus', 'schule', 'bahn'].includes(t.id) ? 10 : 7; s.box(sty[0], 0, 0, 0, w, H, d, 0, { shade: .78 }); s.box(sty[1], 0, H, 0, w + .5, .6, d + .5); s.box('#fff', 0, 0, 0, w + .2, .5, d + .2);
-    s.box(sty[1], 0, 3.75, d / 2 + .1, 12.4, 2.35, .3); C.t.add(G.plane, '#fff', 0, 4.95, d / 2 + .28, 9.2, 2.3, 1, 0, 0, 0, { uv: atlasUV['t_' + t.id] });
+    s.box(sty[1], 0, 3.75, d / 2 + .1, 12.4, 2.35, .3); C.t.add(G.plane, '#fff', 0, 4.925, d / 2 + .265, 12.2, 2.1, 1, 0, 0, 0, { uv: atlasUV['t_' + t.id] });
     const doorway = ['feuer', 'werk'].includes(t.id);
     if (doorway) for (let k = -1; k <= 1; k++) { s.box('#fff', k * 6.6, 0, d / 2, 5.4, 3.6, .3); s.box(t.id === 'feuer' ? '#c81e1e' : '#f2b705', k * 6.6, 0, d / 2 + .08, 4.8, 3.3, .3); for (let j = 0; j < 4; j++) s.box('#ffffff', k * 6.6, .5 + j * .75, d / 2 + .2, 4.4, .07, .12); C.l.box('#bfe4f2', k * 6.6, 2.1, d / 2 + .16, 4, .6, .2); }
     else { for (const k of [-1, 1]) for (let j = 0; j < 2; j++) windowAt(C, k * (4.6 + j * 3.7), 1.95, d / 2, 2.8, 2.3, {}); s.box('#fff', 0, 0, d / 2, 4.4, 3.4, .3); C.l.box('#a8d8ea', 0, .1, d / 2 + .1, 3.8, 3, .3); s.box('#fff', 0, .1, d / 2 + .18, .14, 3, .3); }
@@ -194,7 +190,7 @@ async function buildWorld(scene) {
       for (const [a, b] of segs) {
         let len = b - a; if (len < 7) continue; const n = Math.max(1, Math.round(len / (c.out ? 15 : 11.5))), w0 = len / n;
         for (let k = 0; k < n; k++) { const gap = c.out ? 4 : (R() < .3 ? 2.6 : .3), w = Math.min(w0 - gap, 15); if (w < 5.5) continue; if (c.out && R() < .25) { const [x, z] = put(a + (k + .5) * w0, 6); trees.push([x, z, 1.1, 0]); continue; }
-          const dep = D - R() * 1.2, [x, z] = put(a + (k + .5) * w0, dep / 2 + .3 + (e.cls === 'side' || c.out ? 1.2 : 0)); const shop = e.cls === 'main' && !c.out && R() < .62 || R() < .12; house(x, z, s.ry, w, dep, c.out ? 1 : e.cls === 'main' ? 2 + Math.floor(R() * 2) : 1 + Math.floor(R() * 2), { modern: modern && R() < .6, shop: shop ? shopN++ % shopNames.length : null }); }
+          const dep = D - R() * 1.2, [x, z] = put(a + (k + .5) * w0, dep / 2 + .3 + (e.cls === 'side' || c.out ? 1.2 : 0)); const shop = e.cls === 'main' && !c.out && R() < .62 || R() < .12; house(x, z, s.ry, w, dep, c.out ? 1 : e.cls === 'main' ? 2 + Math.floor(R() * 2) : 1 + Math.floor(R() * 2), { modern: modern && R() < .6, shop: shop ? shopN++ % SHOPS.length : null }); }
       }
     }
     // Gärten
