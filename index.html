@@ -404,10 +404,11 @@ for (const d of dedges) {
 const capAt = (d, t) => d.cap[clamp(Math.ceil(t / 5), 0, d.cap.length - 1)];
 // Durchgezogene Linie und Überholverbot in engen Kurven
 for (const e of edges) if (e.kind === 'land' && e.cls !== 'play') { const k = e.fw.curv; let a = null; for (let i = 0; i <= k.length; i++) { const on = i < k.length && k[i] > .0145; if (on && a == null) a = i * 5 - 22; if (!on && a != null) { let on2 = false; for (let j = i; j < Math.min(k.length, i + 12); j++) if (k[j] > .0145) on2 = true; if (!on2) { e.solid.push([Math.max(0, a), i * 5 + 12]); a = null; } } } if (e.bridge || e.noBike) e.solid = [[0, e.len]]; }
-// Ampelphasen
-const LG = 10, LY = 2.5, LR = 1.6, LRY = 1.1, LHALF = LG + LY + LR + LRY;
+// Ampelphasen. Von zwei Gegenrichtungen wird die eine LV Sekunden früher grün, die andere bleibt so lange länger grün.
+// So kommen Linksabbieger in jedem Umlauf einmal ohne Gegenverkehr weg
+const LG = 8, LV = 5, LY = 2.5, LR = 1.6, LRY = 1.1, LHALF = LV + LG + LY + LR + LRY;
 function lightState(n, h, T) { // h = Richtung, in die man fährt
-  const g = h % 2; let t = (T + n.lightT + (g ? LHALF : 0)) % (2 * LHALF);
+  const t = (T + n.lightT + (h % 2 ? LHALF : 0) + (h > 1 ? 2 * LHALF - LV : 0)) % (2 * LHALF);
   if (t < LG) return 'g'; if (t < LG + LY) return 'y'; if (t > 2 * LHALF - LRY) return 'ry'; return 'r';
 }
 // Wer hat Vorfahrt? true, wenn B vor A fahren darf
@@ -1449,7 +1450,10 @@ function buildTraffic(scene, n) {
   Traffic.wheels = Object.entries(byR).map(([r, ids]) => { const im = new THREE.InstancedMesh(wheelGeo(+r, 'stahl', '#cdd4da', 'normal'), carMats.wheel, ids.length * 4); im.frustumCulled = false; im.castShadow = false; scene.add(im); return { im, ids }; });
   for (const c of Traffic.cars) respawn(c, null);
 }
-const mayUse = (c, d) => d.ok && (c.kind === 'car' ? true : c.kind === 'truck' ? d.cls !== 'play' && !(d.kind === 'city' && d.cls === 'side') : !d.edge.noBike && !(c.kind === 'tractor' && d.kind === 'city'));
+// Lkw meiden Nebenstraßen, Bahnübergänge ohne genug Platz bis zur Ampel dahinter und Straßen, die nur dorthin führen
+const lkwOk = d => d.ok && d.cls !== 'play' && !(d.kind === 'city' && d.cls === 'side') && !(d.edge.rail && d.endCtrl === 'light' && d.laneLen + d.sJ - railLine(d) - 2 * RAIL.half < 11);
+const lkwWeg = d => d.lkw ??= lkwOk(d) && (d.kind !== 'city' || d.next.some(n => n.mov !== 2 && lkwOk(n.out)));
+const mayUse = (c, d) => d.ok && (c.kind === 'car' ? true : c.kind === 'truck' ? lkwWeg(d) : !d.edge.noBike && !(c.kind === 'tractor' && d.kind === 'city'));
 function setLane(c, d, s) {
   c.d = d; c.s = s; c.conn = null; c.tail = null; c.commit = false; c.stopped = false; c.wait = 0; let w = 0; const L = d.next.map(n => { const q = n.mov === 2 ? 0 : !mayUse(c, n.out) ? (n.out.ok && !['bike', 'tractor'].includes(c.kind) ? .0001 : 0) : n.exit ? .4 : n.out.cls === 'play' ? .25 : 1; w += q; return q; });
   if (!w) { c.next = d.next.find(n => n.mov !== 2) || d.next[0]; c.lost = true; return; } let r = Math.random() * w, i = 0; while (i < L.length - 1 && (r -= L[i]) > 0) i++; while (!L[i]) i--; c.next = d.next[i]; c.lost = false;
@@ -1474,7 +1478,7 @@ function polyDist(conn, x, z, from = 0) { let m = 1e9; conn.pts.forEach((p, i) =
 // Darf Fahrzeug me jetzt in die Kreuzung einfahren? Gibt '' oder den Grund fürs Warten zurück
 function denyReason(me, conn, dist) {
   const d = me.d, n = d.b, ctrl = d.endCtrl;
-  if (ctrl === 'light') { const s = lightState(n, d.he, Traffic.T); if (s === 'g') me.yKey = null; else if (s !== 'y') return 'light'; else { if (me.yKey !== d.id) { me.yKey = d.id; me.yGo = dist < me.v * me.v / 9; } if (!me.yGo) return 'light'; } } // bei Gelb einmal entscheiden
+  if (ctrl === 'light') { const s = lightState(n, d.he, Traffic.T); if (s === 'g') me.yKey = null; else if (s !== 'y') return 'light'; else { if (me.yKey !== d.id) { me.yKey = d.id; me.yGo = dist < me.v * me.v / 9 || (me.kind && conn.mov === 3 && me.wait > 3); } if (!me.yGo) return 'light'; } } // bei Gelb einmal entscheiden
   if (ctrl === 'stop' && !me.stopped) return 'stop';
   if (ctrl === 'free' || ctrl === 'link') return '';
   if (ctrl === 'merge') { // Auffahrt: Lücke auf der rechten Spur suchen
@@ -1487,8 +1491,8 @@ function denyReason(me, conn, dist) {
     if (o === me) continue; const oc = o.conn && o.conn.node === n ? o.conn : o.commit && o.d.b === n ? o.next : o.tail && o.tail.node === n ? o.tail : null;
     if (oc) { if (conn.conf.has(oc.id)) { if (n.round) { const sp = conn.span[oc.id]; if (!sp || oc === o.tail) continue; const cs = o.conn ? o.cs : 0; if (cs - o.L / 2 > sp[1] + .5 || (sp[0] - cs) / Math.max(o.v, 3) > 3) continue; } return 'busy'; } continue; }
     if (o.conn || o.d.b !== n || o.d === d) continue; const oc2 = o.next; if (!conn.conf.has(oc2.id) || !hasPrio(oc2, conn)) continue;
-    const od = o.d.laneLen - o.s; if (ctrl === 'light' && lightState(n, o.d.he, Traffic.T) !== 'g') continue;
-    if (od / Math.max(o.v, 3.5) < 4 && od < Math.max(50, o.v * 4) && !(o.v < .4 && me.wait > 3 + me.i % 5)) return 'prio';
+    const od = o.d.laneLen - o.s, gn = ctrl !== 'light' || lightState(n, o.d.he, Traffic.T) === 'g'; if (!gn && lightState(n, o.d.he, Traffic.T + (KINDS[me.kind] && me.kind !== 'car' ? 4 : 1.8)) !== 'g') continue; // wer gleich grün bekommt, zählt schon mit
+    if (od / Math.max(o.v, 3.5) < 4 && od < Math.max(50, o.v * 4) && !(gn && o.v < .4 && me.wait > 3 + me.i % 5)) return 'prio';
   }
   const p = Player.agent; if (p && p !== me && Player.active) {
     if (p.inJ && p.inJ.node === n) { const cs = estConns(p.inJ.d); if ((p.v > 1.2 && cs.some(k => conn.conf.has(k.id))) || polyDist(conn, p.x, p.z) < 2.5) return 'player'; }
@@ -1557,8 +1561,9 @@ function updateTraffic(dt) {
     if (!c.conn) { c.s += ds; if (c.tail && c.s > c.L / 2 + 1.5) c.tail = null; if (c.s >= c.d.laneLen) { if (link) { const n = c.next, r = c.s - c.d.laneLen; c.off += n.dOff; setLane(c, n.out, r); } else { c.conn = c.next; c.cs = c.s - c.d.laneLen; c.commit = false; } } }
     else { c.cs += ds; if (c.cs >= c.conn.len) { const o = c.conn, r = c.cs - o.len; setLane(c, o.out, r); c.tail = o; } }
     const q = c.conn ? connPos(c.conn, c.cs, _po, c.off) : lanePos(c.d, c.s, _po, c.off); c.x = q.x; c.z = q.z; c.y = q.y; c.h += angDiff(q.h, c.h) * Math.min(1, dt * 12); c.pit = damp(c.pit || 0, Math.atan(q.sl || 0), 6, dt);
-    // Feststecker unauffällig woanders neu einsetzen
-    if (c.v < .15 && why !== 'light') { c.stuck = (c.stuck || 0) + dt; if (c.stuck > 22 && (!act || far > 45)) { c.stuck = 0; respawn(c, act ? P : null); } } else c.stuck = 0; c.why = why;
+    // Feststecker unauffällig woanders neu einsetzen, an der Ampel erst nach zwei Umläufen
+    c.steht = c.v < .15 ? (c.steht || 0) + dt : c.v > 2 ? 0 : c.steht || 0; if (c.steht > 75 && (!act || far > 90)) { c.steht = 0; respawn(c, act ? P : null); }
+    if (c.v < .15 && why !== 'light') { c.stuck = (c.stuck || 0) + dt; if (c.stuck > 22 && (!act || far > 45)) { c.stuck = 0; respawn(c, act ? P : null); } } else c.stuck = 0; c.why = why; c.blk = blocked;
     c.car.group.visible = far < vis || !act; c.car.group.position.set(c.x, c.y, c.z); c.car.group.rotation.set(c.pit, c.h + (c.yaw || 0), 0); const nx = c.conn || c.next, bl = c.conn ? (c.conn.node.round ? 1 : nx.mov) : link ? (nx.exit && c.d.laneLen - c.s < 130 ? 1 : c.d.kind === 'ramp' && c.d.laneLen - c.s < 80 ? 3 : 0) : c.d.laneLen - c.s < 32 && !nx.node.round ? nx.mov : 0, on = Traffic.T * 1.4 % 1 < .5, lc = c.d.kind === 'bahn' && Math.abs(c.offT - c.off) > .3 ? (c.offT < c.off ? 3 : 1) : bl; c.car.setLights(World.t.night > .3, c.brk, lc === 3 && on, lc === 1 && on); if (c.car.blue) c.car.blue.emissiveIntensity = .4; if (c.car.move) c.car.move(c.roll, c.v, c);
   }
   for (const { im, ids } of Traffic.wheels) { let j = 0; ids.forEach(id => { const c = K[id]; if (!c.car.group.visible) return; const r = c.roll / c.car.T.R; c.car.group.updateMatrixWorld(); c.car.wheelLocal.forEach((w, k) => { _pm.compose(_p.set(...w), _pq.setFromEuler(_e.set(r, k < 2 ? clamp((c.conn && !c.conn.node.round && c.conn.mov === 3 ? .4 : c.conn && c.conn.mov === 1 ? -.45 : 0), -.5, .5) : 0, 0)), _s.set(1, 1, 1)).premultiply(c.car.group.matrixWorld); im.setMatrixAt(j * 4 + k, _pm); }); j++; }); im.count = j * 4; im.instanceMatrix.needsUpdate = true; }
@@ -1696,7 +1701,8 @@ function railStop(d, s, v, L, me) {
   const far = ls + 2 * RAIL.half, room = far + L + 1.4; // hinter den Gleisen muss Platz sein
   for (const o of Traffic.cars) if (o !== me && !o.conn && o.d === d && o.v < 2.5 && o.s > s && o.s - o.L / 2 < room) return gap;
   const p = Player.agent; if (Player.active && p !== me && p.hd === d && p.v < 2.5 && p.along - d.sJ > s && p.along - d.sJ - 2.1 < room) return gap;
-  if (d.endCtrl === 'light' && d.laneLen - far < L + .5 && !(lightState(d.b, d.he, Traffic.T) === 'g' && lightState(d.b, d.he, Traffic.T + 5) === 'g')) return gap;
+  // Zu lang für den Platz bis zur Ampel: erst losfahren, wenn sie beim Ankommen grün ist, dann aber auch durchfahren
+  if (d.endCtrl === 'light' && d.laneLen - far < L + .5) { if (gap > 6) me.railGo = null; if (me.railGo !== d && lightState(d.b, d.he, Traffic.T + 3) === 'g' && lightState(d.b, d.he, Traffic.T + 6.5) === 'g') me.railGo = d; if (me.railGo !== d) return gap; }
   return null;
 }
 // ---- Gleise, Oberleitung, Tunnel, Schranken

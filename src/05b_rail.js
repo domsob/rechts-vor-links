@@ -11,7 +11,8 @@ function railStop(d, s, v, L, me) {
   const far = ls + 2 * RAIL.half, room = far + L + 1.4; // hinter den Gleisen muss Platz sein
   for (const o of Traffic.cars) if (o !== me && !o.conn && o.d === d && o.v < 2.5 && o.s > s && o.s - o.L / 2 < room) return gap;
   const p = Player.agent; if (Player.active && p !== me && p.hd === d && p.v < 2.5 && p.along - d.sJ > s && p.along - d.sJ - 2.1 < room) return gap;
-  if (d.endCtrl === 'light' && d.laneLen - far < L + .5 && !(lightState(d.b, d.he, Traffic.T) === 'g' && lightState(d.b, d.he, Traffic.T + 5) === 'g')) return gap;
+  // Zu lang für den Platz bis zur Ampel: erst losfahren, wenn sie beim Ankommen grün ist, dann aber auch durchfahren
+  if (d.endCtrl === 'light' && d.laneLen - far < L + .5) { if (gap > 6) me.railGo = null; if (me.railGo !== d && lightState(d.b, d.he, Traffic.T + 3) === 'g' && lightState(d.b, d.he, Traffic.T + 6.5) === 'g') me.railGo = d; if (me.railGo !== d) return gap; }
   return null;
 }
 // ---- Gleise, Oberleitung, Tunnel, Schranken

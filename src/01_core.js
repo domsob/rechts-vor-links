@@ -301,10 +301,11 @@ for (const d of dedges) {
 const capAt = (d, t) => d.cap[clamp(Math.ceil(t / 5), 0, d.cap.length - 1)];
 // Durchgezogene Linie und Überholverbot in engen Kurven
 for (const e of edges) if (e.kind === 'land' && e.cls !== 'play') { const k = e.fw.curv; let a = null; for (let i = 0; i <= k.length; i++) { const on = i < k.length && k[i] > .0145; if (on && a == null) a = i * 5 - 22; if (!on && a != null) { let on2 = false; for (let j = i; j < Math.min(k.length, i + 12); j++) if (k[j] > .0145) on2 = true; if (!on2) { e.solid.push([Math.max(0, a), i * 5 + 12]); a = null; } } } if (e.bridge || e.noBike) e.solid = [[0, e.len]]; }
-// Ampelphasen
-const LG = 10, LY = 2.5, LR = 1.6, LRY = 1.1, LHALF = LG + LY + LR + LRY;
+// Ampelphasen. Von zwei Gegenrichtungen wird die eine LV Sekunden früher grün, die andere bleibt so lange länger grün.
+// So kommen Linksabbieger in jedem Umlauf einmal ohne Gegenverkehr weg
+const LG = 8, LV = 5, LY = 2.5, LR = 1.6, LRY = 1.1, LHALF = LV + LG + LY + LR + LRY;
 function lightState(n, h, T) { // h = Richtung, in die man fährt
-  const g = h % 2; let t = (T + n.lightT + (g ? LHALF : 0)) % (2 * LHALF);
+  const t = (T + n.lightT + (h % 2 ? LHALF : 0) + (h > 1 ? 2 * LHALF - LV : 0)) % (2 * LHALF);
   if (t < LG) return 'g'; if (t < LG + LY) return 'y'; if (t > 2 * LHALF - LRY) return 'ry'; return 'r';
 }
 // Wer hat Vorfahrt? true, wenn B vor A fahren darf

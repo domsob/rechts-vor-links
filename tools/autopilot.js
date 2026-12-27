@@ -1,5 +1,5 @@
 // Testfahrer für die Browserkonsole: hält sich an alle Regeln. window.runRides(n, mode)
-(() => { const v = __vs, { Game, Player, Traffic, Rules, J } = v; const A = Player.agent; const me = { i: 99, wait: 0 }; let conn = null, cs = 0, lane = null;
+(() => { const v = __vs, { Game, Player, Traffic, Rules, J } = v; const A = Player.agent; const me = window.__pme = { i: 99, wait: 0 }; let conn = null, cs = 0, lane = null;
   window.pilot = (dt) => { const r = Game.route; const inp = { gas: 0, brake: 0, steer: 0, hand: 0, brakeHeld: true }; if (!r) return inp;
     if (A.inJ && A.hd !== r[0] && r[0] === A.inJ.d) { /* noch in der Kreuzung */ }
     const d = r[0], onLane = A.hd === d && !A.inJ, s = onLane ? A.along - d.sJ : d.laneLen; let nx = r[1] && d.next.find(c => c.out === r[1]);
