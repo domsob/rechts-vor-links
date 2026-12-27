@@ -8,7 +8,7 @@ function noiseTex(size, base, amp, spots, rep) {
 }
 function buildWorld(scene) {
   const W = World.group; scene.add(W); const R = rng(4711), pick = a => a[Math.floor(R() * a.length)];
-  const atlas = World.atlas = buildAtlas(), M = World.mats;
+  World.signs = []; const atlas = World.atlas = buildAtlas(), M = World.mats;
   M.solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
   M.roof = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: THREE.DoubleSide });
   M.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .12, metalness: .35, envMapIntensity: 1.2 });
@@ -127,9 +127,26 @@ function buildWorld(scene) {
     signAt(bx + t.fx * 8 + t.rx * 2.2, by, bz + t.fz * 8 + t.rz * 2.2, -t.h * Math.PI / 2, ['park']);
     if (!t.land) for (const k of [-10, 10]) trees.push([x + Math.cos(ry) * k + Math.sin(ry) * 8.2, z - Math.sin(ry) * k + Math.cos(ry) * 8.2, .62, 0]);
   }
-  // Schild an Mast. a ist die Fahrtrichtung, für die es gilt
-  function signAt(x, y0, z, a, keys, o = {}) { const C = chunk(x, z), ry = a, big = o.size || 1.15, wide = k => k in panels; const hs = keys.map(k => wide(k) ? (o.pw || 2.6) / 2 : big), dy = hs.map((h, i) => h * (wide(keys[i]) && keys[i].startsWith('weg') ? .56 : keys[i] === 'oneway' ? .78 : .96)); let top = (o.top || 2.55 + dy[0] / 2 + .3 * (keys.length - 1)); const W0 = keys.some(wide);
-    for (const k of W0 ? [-1, 1] : [0]) { const px = k * (o.pw || 2.6) * .32; C.s.add(G.cyl6, '#9aa3ab', x + Math.cos(ry) * px, y0 + top / 2, z - Math.sin(ry) * px, .05, top + .5, .05); } let y = y0 + top + dy[0] / 2 - .3;
+  // Schild an Mast. a ist die Fahrtrichtung, für die es gilt. Erst sammeln, dann ordnen, dann bauen
+  function signAt(x, y, z, a, keys, o = {}, road = null) { World.signs.push({ x, y, z, a, keys, o, road }); }
+  const isChev = s => s.keys[0].startsWith('chev'), RANK = { deer: 2, cows: 2, kids: 2, bikes: 2, steep: 2, bends: 1, curveL: 1, curveR: 1 }, FEST = /^(yield|stop|noentry|autobahn|chev|rbake|bake|main|play)/;
+  function placeSigns() {
+    const ok = [], near = (s, x, z) => ok.some(q => { const dx = q.x - x, dz = q.z - z; if (Math.abs(q.y - s.y) > 3 || dx * dx + dz * dz > 81) return false; const t = dx * Math.sin(s.a) + dz * Math.cos(s.a), l = dx * Math.cos(s.a) - dz * Math.sin(s.a); return Math.cos(q.a - s.a) > .7 && Math.abs(l) < 2.2 && Math.abs(t) < 8.8; }), hang = (x, y, z) => !inCity(x, z) && y - groundAt(x, z) > 2.4;
+    const prio = s => isChev(s) ? 9 : !s.road || FEST.test(s.keys[0]) ? -1 : RANK[s.keys[0]] || 0;
+    for (const s of World.signs.map((s, i) => [prio(s), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(q => q[2])) {
+      if (isChev(s) && !s.o.fest) { if (ok.some(q => !isChev(q) && Math.hypot(q.x - s.x, q.z - s.z) < 3.2)) continue; }
+      else if (s.road && !FEST.test(s.keys[0]) && (near(s, s.x, s.z) || hang(s.x, s.y, s.z))) { // Warnungen früher, Aufhebungen später
+        const { d, t, la } = s.road, dir = /end/.test(s.keys[0]) ? 1 : -1; for (const u of [1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [k * dir, -k * dir])) { const n = t + u * 5; if (n < 12 || n > d.len - 25) continue; const p = pose(d, n, la, {}); if (near(s, p.x, p.z) || hang(p.x, p.y, p.z)) continue; Object.assign(s, { x: p.x, z: p.z, y: p.y, a: pose(d, n, 0, {}).h }); break; } }
+      ok.push(s); buildSign(s);
+    }
+    World.signs = ok;
+    // Freie Sicht: keine Bäume und Laternen vor Schildern
+    const vor = (s, x, z) => { const dx = x - s.x, dz = z - s.z, t = dx * Math.sin(s.a) + dz * Math.cos(s.a); return [t, dx * Math.cos(s.a) - dz * Math.sin(s.a) + 3.5 * t / 22]; };
+    const frei = trees.filter(b => !ok.some(s => { if (Math.abs(b[0] - s.x) > 22 || Math.abs(b[1] - s.z) > 22) return false; const [t, l] = vor(s, b[0], b[1]); return t > -1 && t < (inCity(s.x, s.z) ? 14 : 20) && Math.abs(l) < b[2] * 2.5 + .5; })); trees.length = 0; trees.push(...frei);
+    for (const p of lamps) for (const s of ok) { if (Math.abs(p[0] - s.x) > 8 || Math.abs(p[1] - s.z) > 8) continue; const [t, l] = vor(s, p[0], p[1]); if (t > -.6 && t < 7 && Math.abs(l) < 1.3) { p[0] -= Math.sin(s.a) * (t + 2.5); p[1] -= Math.cos(s.a) * (t + 2.5); break; } }
+  }
+  function buildSign({ x, y: y0, z, a, keys, o }) { const C = chunk(x, z), ry = a, big = o.size || 1.15, wide = k => k in panels; const hs = keys.map(k => wide(k) ? (o.pw || 2.6) / 2 : big), dy = hs.map((h, i) => h * (wide(keys[i]) && keys[i].startsWith('weg') ? .56 : keys[i] === 'oneway' ? .78 : .96)); let top = (o.top || 2.55 + dy[0] / 2 + .3 * (keys.length - 1)); const W0 = keys.some(wide);
+    for (const k of W0 ? [-1, 1] : [0]) { const px = k * (o.pw || 2.6) * .32, mx = x + Math.cos(ry) * px, mz = z - Math.sin(ry) * px, gr = inCity(mx, mz) ? y0 : groundAt(mx, mz), lo = Math.min(y0 - .25, y0 - gr < 3 ? gr - .3 : y0 - 1), hi = y0 + top + .25; C.s.add(G.cyl6, '#9aa3ab', mx, (lo + hi) / 2, mz, .05, hi - lo, .05); } let y = y0 + top + dy[0] / 2 - .3;
     keys.forEach((k, i) => { const w = wide(k) ? (o.pw || 2.6) : big, h = hs[i]; const yy = y - dy[i] / 2; for (const g of [C.s, C.t, C.b]) g.setBase(x, yy, z, ry); C.t.add(G.plane, '#fff', 0, 0, .07, w, h, 1, 0, 0, 0, { uv: atlasUV[k] }); C.b.add(G.plane, '#8b949b', 0, 0, .055, w, h, 1, 0, Math.PI, 0, { uv: atlasUV[k] }); for (const g of [C.s, C.t, C.b]) g.setBase(); y -= dy[i] + .04; }); }
   const signpost = (x, z, h, ...keys) => signAt(x, 0, z, Math.atan2(-DX[h], -DZ[h]), keys);
 
@@ -200,7 +217,7 @@ function buildWorld(scene) {
 
   // ---- Markierungen, Schilder, Ampeln, Laternen
   const lamps = []; World.lights = [];
-  const _al = {}, along = (d, t, la) => { pose(d, t, la, _al); return [_al.x, _al.z]; }, yOn = (d, t) => pose(d, t, 0, _al).y, sgn = (d, t, la, ...k) => signAt(...(([x, z]) => [x, yOn(d, t), z])(along(d, t, la)), pose(d, t, 0, _al).h, k);
+  const _al = {}, along = (d, t, la) => { pose(d, t, la, _al); return [_al.x, _al.z]; }, yOn = (d, t) => pose(d, t, 0, _al).y, sgn = (d, t, la, ...k) => signAt(...(([x, z]) => [x, yOn(d, t), z])(along(d, t, la)), pose(d, t, 0, _al).h, k, {}, { d, t, la });
   function mrect(d, t0, t1, l0, l1, col = '#ffffff', y = .02) { const [ax, az] = along(d, t0, l0), [bx, bz] = along(d, t1, l1); chunk((ax + bx) / 2, (az + bz) / 2).mk.quadXZ(col, Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), y + yOn(d, (t0 + t1) / 2)); }
   for (const e of edges.filter(e => e.kind === 'city')) {
     const d = e.fw, bw = e.bw, s1 = d.endArm.sl, s0 = bw.endArm.sl, zb = e.zebra != null ? e.len * e.zebra : null; e.zAt = zb; const play = e.cls === 'play';
@@ -237,6 +254,7 @@ function buildWorld(scene) {
       [[0, 2.75], [-2.6, 5.35]].forEach(([hx, hy], k) => { C.add(rbox(.5, 1.36, .3, .1), '#20262e', hx, hy, .16); for (let j = 0; j < 3; j++) { C.add(G.cyl, '#20262e', hx, hy + .42 - j * .42 + .14, .4, .19, .02, .19, .1); const p = V3(hx, hy + .42 - j * .42, .32).applyMatrix4(C.base); _m.compose(p, _q.identity(), V3(.155, .155, .155)); lampM.setMatrixAt(i * 6 + k * 3 + j, _m); lampM.setColorAt(i * 6 + k * 3 + j, _c.set('#222')); } }); C.setBase(); L.st = ''; });
     W.add(lampM); }
   World.updateLights = T => { let ch = false; World.lights.forEach((L, i) => { const s = lightState(L.n, L.h, T); if (s === L.st) return; L.st = s; ch = true; const on = [s === 'r' || s === 'ry', s === 'y' || s === 'ry', s === 'g'], C1 = ['#ff2a1f', '#ffb400', '#22e65a'], C0 = ['#3a1210', '#3a2c0c', '#0f3318']; for (let k = 0; k < 2; k++) for (let j = 0; j < 3; j++) World.lampM.setColorAt(i * 6 + k * 3 + j, _c.set(on[j] ? C1[j] : C0[j])); }); if (ch) World.lampM.instanceColor.needsUpdate = true; };
+  placeSigns();
   for (const L of [lamps, trees, bushes]) { const K = L.filter(t => !onRail(t[0], t[1], L === lamps ? 6 : 4.8)); L.length = 0; L.push(...K); }
   // Laternen
   { const lb = new GB(), halo = document.createElement('canvas'); halo.width = halo.height = 128; const hc = halo.getContext('2d'), gr = hc.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,140,.75)'); gr.addColorStop(.5, 'rgba(255,200,120,.25)'); gr.addColorStop(1, 'rgba(255,190,110,0)'); hc.fillStyle = gr; hc.fillRect(0, 0, 128, 128);

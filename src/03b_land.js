@@ -58,7 +58,7 @@ function buildLand(ctx) {
   const mk = (x, z) => chunk(x, z).mk;
   for (const e of land) {
     const d = e.fw, a0 = e.a.city ? HALF - .3 : e.a.J, b0 = e.len - (e.b.city ? HALF : e.b.J), oy = e.kind === 'ramp' ? .02 : 0;
-    if (e.cls === 'play') { strip(aOf, d, a0, b0, -HALF, HALF, '#d6a48c', 0); for (let s = a0, k = 0; s < b0; s += 2, k++) for (const q of [0, 1]) strip(mk, d, s, Math.min(b0, s + 2), -HALF + (q * 2 + k % 2) * 2.1, -HALF + (q * 2 + k % 2 + 1) * 2.1, '#c98f78', .01); }
+    if (e.cls === 'play') { strip(aOf, d, a0, b0, -HALF, HALF, '#d6a48c', 0); for (let s = a0, k = 0; s < b0; s += 2, k++) for (let q = 0; q < 4; q++) strip(mk, d, s, Math.min(b0, s + 2), -HALF + q * 2.1, -HALF + (q + 1) * 2.1, (q + k) % 2 ? '#c98f78' : '#d6a48c', .01); }
     else strip(aOf, d, a0, b0, e.wl, e.wr, '#ffffff', oy);
     if (e.a.city) strip(aOf, d, HALF - .3, J, -J, J, '#ffffff', 0);
     // Beschleunigungs- und Verzögerungsstreifen laufen spitz aus
@@ -83,7 +83,7 @@ function buildLand(ctx) {
       C.s.add(G.cyl, '#d9d2c4', n.x, y + .1, n.z, RND.in, .24, RND.in); C.s.add(G.sph, '#7cc251', n.x, y + .1, n.z, RND.in - .4, 1.5, RND.in - .4); collide(n.x, n.z, 7.4, 7.4, 0);
       if (n.city) { C.s.add(G.cyl, '#cfc4b0', n.x, y + 1.7, n.z, 2, .7, 2); C.s.add(G.cyl, '#6cc6ea', n.x, y + 2.07, n.z, 1.7, .06, 1.7); C.s.add(G.cyl, '#cfc4b0', n.x, y + 2.8, n.z, .3, 2, .3); C.s.add(G.sph, '#6cc6ea', n.x, y + 3.9, n.z, .6, .5, .6); } else trees.push([n.x, n.z, 1, 0, y + 1.1]);
       for (let k = 0; k < 16; k++) { const t = k / 16 * 6.283; C.s.add(G.ico, ['#e8455a', '#ffd23f', '#f06fa8', '#ffffff'][k % 4], n.x + Math.cos(t) * 4.2, y + 1, n.z + Math.sin(t) * 4.2, .34, .3, .34); }
-      for (let h = 0; h < 4; h++) if (A[h]) { const o = (h + 2) % 4; for (const l of [-1.2, .2, 1.6]) signAt(n.x + DX[h] * (RND.in - .5) - DZ[h] * l * 0 + (DX[h] ? 0 : l), y, n.z + DZ[h] * (RND.in - .5) + (DX[h] ? l : 0), -o * Math.PI / 2, ['chevR'], { size: .9, top: 1.2 }); }
+      for (let h = 0; h < 4; h++) if (A[h]) { const o = (h + 2) % 4; for (const l of [-1.2, .2, 1.6]) signAt(n.x + DX[h] * (RND.in - .5) - DZ[h] * l * 0 + (DX[h] ? 0 : l), y, n.z + DZ[h] * (RND.in - .5) + (DX[h] ? l : 0), -o * Math.PI / 2, ['chevR'], { size: .9, top: 1.2, fest: 1 }); }
       continue;
     }
     q(-HALF, -HALF, HALF, HALF); if (A[0]) q(-HALF, -J, HALF, -HALF); if (A[2]) q(-HALF, HALF, HALF, J); if (A[1]) q(HALF, -HALF, J, HALF); if (A[3]) q(-J, -HALF, -HALF, HALF);
@@ -107,7 +107,7 @@ function buildLand(ctx) {
     }
     if (e.kind === 'ramp') {
       const p0 = e.exit ? 74 : 12, p1 = e.exit ? e.len - 16 : e.len - 92; strip(mk, d, p0, p1, 0, .16, '#fff', .04); strip(mk, d, e.exit ? 0 : 12, e.exit ? e.len - 16 : e.len, e.wr - .5, e.wr - .34, '#fff', .04); for (let s = e.exit ? 2 : p1 + 2; s < (e.exit ? p0 : e.len); s += 6) strip(mk, d, s, s + 3, .02, .32, '#fff', .04, 3);
-      if (e.exit) { pose(d, 92, -1.6, P); signAt(P.x, P.y, P.z, P.h, ['ausfahrt'], { pw: 3 }); sgn(d, 84, e.wr + 1.2, 'v60'); sgn(d, e.len - 52, e.wr + 1.2, 'autobahnend'); for (const l of [e.wl - 1, e.wr + 1]) sgn(e.bw, 17, -l, 'noentry', 'ghost'); } else { sgn(d, 16, e.wr + 1.2, 'autobahn'); sgn(d, 60, e.wr + 1.2, 'v80'); }
+      if (e.exit) { pose(d, 92, -1.6, P); signAt(P.x, P.y, P.z, P.h, ['ausfahrt'], { pw: 3 }); sgn(d, 84, e.wr + 1.2, 'v60'); sgn(d, e.len - 52, e.wr + 1.2, 'autobahnend'); for (const l of [e.wl - 2.4, e.wr + 2.4]) sgn(e.bw, 8.8, -l, 'noentry', 'ghost'); } else { sgn(d, 16, e.wr + 1.2, 'autobahn'); sgn(d, 60, e.wr + 1.2, 'v80'); }
       for (let s = 30; s < e.len - 20; s += 25) { pose(d, s, e.wr + .9, P); posts.push([P.x, P.y, P.z, P.h]); }
     } else if (e.cls !== 'play') {
       const s0 = bw.endArm.sl, s1 = e.len - d.endArm.sl; for (let s = s0; s < s1; s += isSolid(e, s) ? 4 : 9) { const near = s < s0 + 18 || s > s1 - 22 || isSolid(e, s); strip(mk, d, s, Math.min(s1, s + (near ? (isSolid(e, s) ? 4 : 6) : 4)), -.08, .08, '#fff', .02); }

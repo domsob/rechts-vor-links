@@ -82,7 +82,7 @@ function steerLane(c, dt) {
     if (!near) c.offT = 0; else {
       const bk = Traffic.cars.reduce((m, o) => o.kind === 'bike' && o.d === d && !o.conn && o.s > c.s - 8 && o.s < m ? o.s : m, 1e9), rel = Math.max(0, bk - c.s) + c.L / 2 + 6, ac = c.kind === 'truck' ? 1.2 : 2.4, rv = Math.max(0, c.v - 4.7), tm = Math.min(9, (-rv + Math.sqrt(rv * rv + 2 * ac * rel)) / ac + .8), own = tm * 4.7 + rel, end = d.laneLen - c.s, out = c.offT < -.5;
       let ok = out || (end > own + 12 && c.s > 6); if (ok) for (const o of Traffic.cars) if (o.d === d.rev && o.kind !== 'bike' && !o.conn) { const q = (d.len - o.d.sJ - o.s) - d.sJ - c.s; if (q > -8 && q < own + 8 + Math.max(o.v, 6) * tm) { ok = false; break; } }
-      const p = Player.agent, lead = s2 => s2 > c.s + 1 && s2 < bk + 7; if (ok && !out && (Traffic.cars.some(o => o !== c && o.d === d && !o.conn && o.kind !== 'bike' && lead(o.s)) || (Player.active && p.hd === d && lead(p.along - d.sJ)))) ok = false;
+      const p = Player.agent, lead = s2 => s2 > c.s + 1 && s2 < bk + 7; if (ok && !out && (Traffic.cars.some(o => o !== c && o.d === d && !o.conn && o.kind !== 'bike' && lead(o.s)) || (Player.active && p.hd === d && p.along - d.sJ > c.s - 7 && p.along - d.sJ < c.s + own + 14))) ok = false;
       if (ok && Player.active) { const dx = p.x - c.x, dz = p.z - c.z, f = -dx * Math.sin(c.h) - dz * Math.cos(c.h); if (Math.abs(p.y - c.y) < 12 && f > -4 && Math.cos(p.h - c.h) < .3 && Math.hypot(dx, dz) < own + 12 + Math.max(Math.abs(p.v), 6) * tm) ok = false; }
       if (!out && ok) c.offT = -1.75; else if (out && !ok && bk - c.s > c.L / 2 + 2.5) c.offT = 0;
     }
@@ -109,7 +109,7 @@ function updateTraffic(dt) {
     const look = c.v * c.v / 6 + 9; let blocked = null; const R2 = (look + 8) ** 2, near = []; for (const o of K) if (o !== c && (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < R2 && Math.abs(o.y - c.y) < 3) near.push(o); const pNear = act && far < look + 6 && Math.abs(P.y - c.y) < 3, peds = c.d.edge.zAt != null || c.conn || c.next.out.edge.zAt != null, wd = c.kind === 'bike' ? 1.3 : 2.4;
     if (near.length || pNear || peds) for (let a = c.L / 2 + .8; a < look && !blocked; a += 1.5) {
       const q = pathAhead(c, a, _po, c.offP); if (!q) break; const ph = q.h;
-      if (pNear) for (const k of [-1, 0, 1]) { const px = P.x - Math.sin(P.h) * k * 1.3, pz = P.z - Math.cos(P.h) * k * 1.3; if ((px - q.x) ** 2 + (pz - q.z) ** 2 < (c.kind === 'bike' ? 1.7 : 3)) { blocked = 'p'; const vv = c.d.kind === 'city' ? 0 : Math.max(0, P.v * Math.cos(P.h - ph)); gaps.push(a - c.L / 2 - 1.9 + vv * vv / 8); if (c.v > .6 && c.v > vv + .5) c.hindP = true; break; } }
+      if (pNear) for (const k of [-1, 0, 1]) { const px = P.x - Math.sin(P.h) * k * 1.3, pz = P.z - Math.cos(P.h) * k * 1.3; if ((px - q.x) ** 2 + (pz - q.z) ** 2 < (c.kind === 'bike' ? 1.7 : c.offP < -.5 && c.d.kind !== 'bahn' ? 4.4 : 3)) { blocked = 'p'; const vv = c.d.kind === 'city' ? 0 : Math.max(0, P.v * Math.cos(P.h - ph)); gaps.push(a - c.L / 2 - 1.9 + vv * vv / 8); if (c.v > .6 && c.v > vv + .5) c.hindP = true; break; } }
       if (blocked) break;
       for (const o of near) { const dx = o.x - q.x, dz = o.z - q.z; if (dx * dx + dz * dz > (o.L * .5 + 2) ** 2) continue; const cs = Math.cos(o.h - ph); if (cs < .15) continue; const bx = o.x + Math.sin(o.h) * o.L * .32 - q.x, bz = o.z + Math.cos(o.h) * o.L * .32 - q.z; if (bx * bx + bz * bz < wd || dx * dx + dz * dz < wd) { blocked = 'c'; const vv = o.v * cs; gaps.push(a - c.L / 2 - 1.9 + (vv > 4 ? vv * vv / 8 - c.v * .35 : 0)); break; } }
       if (blocked) break;

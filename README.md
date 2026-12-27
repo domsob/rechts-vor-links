@@ -34,3 +34,7 @@ In den Menüs wählt man mit Stick oder Steuerkreuz, A bestätigt, B geht zurüc
 **Controller:** Controller, die Windows als Xbox-Controller erkennt, funktionieren direkt, auch online. Den Steam Controller erkennt der Browser meist nur über Steam. Dafür das Repo herunterladen, in Steam die Datei `Start mit Steam.bat` als Steam-fremdes Spiel hinzufügen, als Controller-Layout „Gamepad“ wählen und das Spiel von dort starten.
 
 **Speicherung:** Sterne, Bestzeiten, Einstellungen und das eigene Auto speichert nur der Browser auf dem eigenen Gerät. Es gibt kein Konto, und das Spiel überträgt keine Spielstände. Online-Version, heruntergeladene Version und der Start über Steam haben deshalb getrennte Spielstände. Wer die Browserdaten löscht, fängt neu an.
+
+## Lizenz
+
+[MIT](LICENSE). Das Spiel enthält [Three.js](https://threejs.org), ebenfalls MIT ([Lizenztext](vendor/THREE_LICENSE.txt)).
