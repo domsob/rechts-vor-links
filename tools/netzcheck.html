@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Netzcheck</title><pre id="o">läuft …</pre>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+// Prüft das Straßennetz: Sackgassen, unerreichbare Ziele, Steigungen, Kurvenradien
+const src = await (await fetch('../src/01_core.js', { cache: 'no-store' })).text();
+const chk = `
+const out=[],log=(...a)=>out.push(a.join(' '));const ok=dedges.filter(d=>d.ok);log('Knoten',nodes.length,'Fahrtrichtungen',ok.length);
+log('Sackgassen:',ok.filter(d=>!d.next.filter(c=>c.mov!==2).length).map(d=>d.edge.key).join(' ')||'keine');
+const rev=new Map(ok.map(d=>[d,[]]));for(const d of ok)for(const c of d.next)rev.get(c.out).push(d);
+for(const t of targets){const seen=new Set([t.d]),q=[t.d];while(q.length)for(const p of rev.get(q.pop()))if(!seen.has(p)){seen.add(p);q.push(p);}const m=ok.filter(d=>!seen.has(d));if(m.length)log('nicht erreichbar',t.id,'von',m.map(d=>d.edge.key).join(' '));}
+for(const e of edges)if(e.kind!=='city'){let m=0,R=1e9;e.fw.curv.forEach(k=>R=Math.min(R,1/k));for(let i=1;i<e.pts.length;i++)m=Math.max(m,Math.abs(e.pts[i][2]-e.pts[i-1][2])/Math.hypot(e.pts[i][0]-e.pts[i-1][0],e.pts[i][1]-e.pts[i-1][1]));const ys=e.pts.map(p=>p[2]);log(e.key,'L',e.len.toFixed(0),'y',e.a.y.toFixed(1),ys[0].toFixed(1),'max',Math.max(...ys).toFixed(1),'ende',ys.at(-1).toFixed(1),e.b.y.toFixed(1),'Steig',(m*100).toFixed(0)+'%','Rmin',R.toFixed(0),'solid',JSON.stringify(e.solid.map(a=>a.map(Math.round))));}
+for(const t of targets.filter(t=>t.land))log(t.id,t.d.edge.key,t.at.toFixed(0),JSON.stringify(pose(t.d,t.at,0)),limAt(t.d,t.at));
+window.__net=out.join('\\n');document.getElementById('o').textContent=window.__net;`;
+const s = document.createElement('script'); s.type = 'module'; s.textContent = src + chk; document.body.append(s);
+</script>

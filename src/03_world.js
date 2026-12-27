@@ -19,26 +19,24 @@ function buildWorld(scene) {
   M.walk = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, roughness: .95, map: noiseTex(128, 244, 10, (c, r, s) => { c.strokeStyle = 'rgba(120,110,95,.38)'; c.lineWidth = 2; for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) c.strokeRect(x * 64 + (y % 2) * 32, y * 32, 64, 32); c.strokeRect(-32, 32, 64, 32); c.strokeRect(-32, 96, 64, 32); }, .5) });
   M.grass = new THREE.MeshStandardMaterial({ color: 0x86c95a, roughness: 1, map: noiseTex(256, 238, 22, (c, r, s) => { for (let i = 0; i < 500; i++) { c.fillStyle = r() < .5 ? 'rgba(255,255,210,.25)' : 'rgba(60,110,40,.16)'; c.fillRect(r() * s, r() * s, 2, 5); } }, .12) });
   M.mark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const OUT = 62, x0c = X[0] - HALF, x1c = X[NX - 1] + HALF, z0c = Z[0] - HALF, z1c = Z[NZ - 1] + HALF;
+  const x0c = X[0] - HALF, x1c = X[NX - 1] + HALF, z0c = Z[0] - HALF, z1c = Z[NZ - 1] + HALF;
   const flat = (mat, x0, z0, x1, z1, y) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); const u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) + (x0 + x1) / 2, p.getY(i) - (z0 + z1) / 2); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; W.add(m); return m; };
   flat(M.asphalt, x0c, z0c, x1c, RIV0, 0); flat(M.asphalt, x0c, RIV1, x1c, z1c, 0);
   const FAR = 1100;
-  flat(M.grass, -FAR, -FAR, FAR, Z[0] - OUT, .1); flat(M.grass, -FAR, Z[NZ - 1] + OUT, FAR, FAR, .1);
-  for (const [a, b] of [[Z[0] - OUT, RIV0], [RIV1, Z[NZ - 1] + OUT]]) { flat(M.grass, -FAR, a, X[0] - OUT, b, .1); flat(M.grass, X[NX - 1] + OUT, a, FAR, b, .1); }
   // Fluss
   const wt = noiseTex(256, 236, 4, (c, r, s) => { c.lineCap = 'round'; for (let i = 0; i < 46; i++) { c.strokeStyle = `rgba(255,255,255,${.25 + r() * .6})`; c.lineWidth = 2 + r() * 2; const x = r() * s, y = r() * s, l = 10 + r() * 26; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 5, x + l, y); c.stroke(); } }, .06);
   M.water = new THREE.MeshStandardMaterial({ color: 0x4fb6e0, roughness: .16, metalness: .1, map: wt });
   flat(M.water, -FAR, RIV0 - 1, FAR, RIV1 + 1, -2.3); World.anim.push((t) => { wt.offset.x = t * .02; wt.offset.y = Math.sin(t * .3) * .02; });
 
   const chunks = new Map();
-  const chunk = (x, z) => { const k = Math.floor((x + 400) / 100) + ',' + Math.floor((z + 400) / 100); let c = chunks.get(k); if (!c) chunks.set(k, c = { s: new GB(), r: new GB(), g: new GB(), l: new GB(), t: new GB(), mk: new GB(), b: new GB() }); return c; };
+  const chunk = (x, z) => { const k = (inCity(x, z) ? 'c' : 'l') + Math.floor((x + 1200) / (inCity(x, z) ? 100 : 160)) + ',' + Math.floor((z + 1200) / (inCity(x, z) ? 100 : 160)); let c = chunks.get(k); if (!c) chunks.set(k, c = { s: new GB(), r: new GB(), g: new GB(), l: new GB(), t: new GB(), mk: new GB(), b: new GB() }); return c; };
   const trees = [], bushes = [];
   const collide = (x, z, w, d, ry) => { const s = Math.abs(Math.sin(ry)) > .5; const a = s ? d : w, b = s ? w : d; colliders.push({ x0: x - a / 2, x1: x + a / 2, z0: z - b / 2, z1: z + b / 2 }); };
 
   // ---- Kaimauern, Brücken
   const q = chunk(0, 60).s; q.box('#b9ab94', 0, -3, RIV0 - .4, FAR * 2, 3.35, .9); q.box('#b9ab94', 0, -3, RIV1 + .4, FAR * 2, 3.35, .9);
   const spans = [];
-  for (const i of [0, 3, 5, 6]) {
+  for (const i of X.map((_, i) => i).filter(i => edgeByKey['v' + i + ',3'])) {
     const x = X[i], L = RIV1 - RIV0; spans.push([x - HALF - SW - .4, x + HALF + SW + .4]); flat(M.asphalt, x - HALF, RIV0, x + HALF, RIV1, 0);
     const b = chunk(x, 66).s; b.box('#a89a84', x, -1.1, 66, HALF * 2 + SW * 2, 1, L + .5);
     for (const s of [-1, 1]) {
@@ -50,7 +48,8 @@ function buildWorld(scene) {
       colliders.push({ x0: x + s * (HALF + SW + .2) - .3, x1: x + s * (HALF + SW + .2) + .3, z0: RIV0, z1: RIV1 });
     }
   }
-  { let p = -FAR; for (const [a, b] of [...spans, [FAR, FAR]]) { colliders.push({ x0: p, x1: a, z0: RIV0 - .8, z1: RIV1 + .8 });
+  for (const [x, w] of [[RING.x0, 14.4], [RING.x1, 14.4], [590, HALF + .9], [-505, HALF + .9]]) spans.push([x - w, x + w]);
+  { let p = -FAR; for (const [a, b] of [...spans.sort((a, b) => a[0] - b[0]), [FAR, FAR]]) { colliders.push({ x0: p, x1: a, z0: RIV0 - .8, z1: RIV1 + .8 });
       const len = Math.min(a, 420) - Math.max(p, -420), c0 = Math.max(p, -420); if (len > 4) for (const z of [RIV0 - .5, RIV1 + .5]) { q.box('#3f7f8f', c0 + len / 2, 1.05, z, len, .08, .08); for (let k = 0; k <= len; k += 4) q.box('#3f7f8f', c0 + k, .3, z, .09, .8, .09); } p = b; } }
 
   // ---- Häuser
@@ -64,7 +63,7 @@ function buildWorld(scene) {
     if (o.flowers) { s.add(G.box, '#8a5a3a', x, y - h / 2 - .02, z + .25 * f, w, .2, .22); for (let k = 0; k < 4; k++) s.add(G.ico, pick(['#e8455a', '#ff8fb0', '#ffd23f', '#e85fb0']), x - w / 2 + (k + .5) * w / 4, y - h / 2 + .15, z + .27 * f, .15, .13, .15); }
   }
   function house(x, z, ry, w, d, fl, o = {}) {
-    const C = chunk(x, z); for (const k in C) C[k].setBase(x, .15, z, ry); collide(x, z, w, d, ry);
+    const C = chunk(x, z); for (const k in C) C[k].setBase(x, (o.y || 0) + .15, z, ry); collide(x, z, w, d, ry);
     const fh = 2.9, gh = 3.4, H = gh + fl * fh, wall = pick(wallCols), roof = pick(roofCols), sh = R() < .5 ? pick(shutter) : null, timber = !o.modern && R() < .24;
     const s = C.s; s.box(timber ? '#f5ead2' : wall, 0, 0, 0, w, H, d, 0, { shade: .72 }); s.box('#b8ab98', 0, 0, 0, w + .16, .55, d + .16);
     s.box('#fff6e6', 0, H - .3, 0, w + .3, .34, d + .3); s.box('#f1e6d2', 0, gh - .12, 0, w + .14, .18, d + .14);
@@ -78,7 +77,7 @@ function buildWorld(scene) {
       s.box(col, dx, .05, d / 2 + .06, 1.2, 2.5, .14); C.l.box('#9fd0e6', dx, .8, d / 2 + .1, .8, 1.5, .12);
       C.t.add(G.plane, '#fff', 0, gh - .52, d / 2 + .22, Math.min(w - 1.2, 5.4), Math.min(w - 1.2, 5.4) / 4, 1, 0, 0, 0, { uv: atlasUV['shop' + o.shop] }); s.box(col, 0, gh - 1.22, d / 2 + .06, w - .8, 1.42, .2);
       const nst = Math.round((w - 1) / .7); for (let k = 0; k < nst; k++) s.add(G.box, k % 2 ? '#ffffff' : col, -(w - 1) / 2 + (k + .5) * (w - 1) / nst, gh - 1.45, d / 2 + .75, (w - 1) / nst, .07, 1.45, .32);
-    } else { s.box('#efe6d4', 0, 0, d / 2 + .02, 1.7, 2.75, .16); s.box(pick(['#7a3b2e', '#2f5d50', '#355c8c', '#8a5a2b']), 0, .1, d / 2 + .08, 1.2, 2.35, .14); C.l.box('#cfe6ee', 0, 1.8, d / 2 + .13, .7, .45, .1); s.box('#c9bfae', 0, 0, d / 2 + .5, 2, .18, .9); s.add(G.box, roof, 0, 2.95, d / 2 + .55, 2.1, .12, 1.1, .2); for (const k of [-1, 1]) if (w > 7) windowAt(C, k * w * .32, 1.75, d / 2, 1.2, 1.4, {}); if (R() < .6) for (const k of [-1, 1]) bushes.push([x + Math.sin(ry) * (d / 2 + .7) + Math.cos(ry) * k * 2, z + Math.cos(ry) * (d / 2 + .7) - Math.sin(ry) * k * 2, .5]); }
+    } else { s.box('#efe6d4', 0, 0, d / 2 + .02, 1.7, 2.75, .16); s.box(pick(['#7a3b2e', '#2f5d50', '#355c8c', '#8a5a2b']), 0, .1, d / 2 + .08, 1.2, 2.35, .14); C.l.box('#cfe6ee', 0, 1.8, d / 2 + .13, .7, .45, .1); s.box('#c9bfae', 0, 0, d / 2 + .5, 2, .18, .9); s.add(G.box, roof, 0, 2.95, d / 2 + .55, 2.1, .12, 1.1, .2); for (const k of [-1, 1]) if (w > 7) windowAt(C, k * w * .32, 1.75, d / 2, 1.2, 1.4, {}); if (R() < .6 && !o.y) for (const k of [-1, 1]) bushes.push([x + Math.sin(ry) * (d / 2 + .7) + Math.cos(ry) * k * 2, z + Math.cos(ry) * (d / 2 + .7) - Math.sin(ry) * k * 2, .5]); }
     if (!o.modern) {
       const rh = 3 + R() * 1.6, type = R(); (C.r).add(type < .75 ? G.prism : G.hip, roof, 0, H, 0, w + .7, rh, d + 1);
       if (type < .75) { for (const k of [-1, 1]) s.add(G.prism, timber ? '#f5ead2' : wall, 0, H, 0, w + .02, rh - .25, d); }
@@ -89,8 +88,8 @@ function buildWorld(scene) {
   }
   // ---- Zielgebäude
   function special(t, x, z, ry) {
-    const C = chunk(x, z); for (const k in C) C[k].setBase(x, .15, z, ry); const s = C.s, w = 22, d = 13; collide(x, z, w, d, ry);
-    const sty = { eis: ['#ffd9e6', '#e8679a'], pizza: ['#ffe9c2', '#c0392b'], schule: ['#f7d774', '#2e7d5b'], feuer: ['#e84b3c', '#fff'], klinik: ['#f4fbff', '#2b7fb8'], buch: ['#e4d6f2', '#6d4c8f'], kino: ['#3b3b63', '#ffcf3f'], spiel: ['#ffcf6b', '#e8871e'], bad: ['#bfe9f7', '#1c94c4'], bahn: ['#d8a27a', '#1f4e9c'], zoo: ['#dfeec2', '#4d8a35'], sport: ['#eef3f0', '#2f7d32'], rathaus: ['#f3dfb8', '#8a5a32'], werk: ['#cfd8e0', '#e0a100'] }[t.id];
+    const C = chunk(x, z); for (const k in C) C[k].setBase(x, t.y + .15, z, ry); const s = C.s, w = 22, d = 13; collide(x, z, w, d, ry);
+    const sty = { eis: ['#ffd9e6', '#e8679a'], pizza: ['#ffe9c2', '#c0392b'], schule: ['#f7d774', '#2e7d5b'], feuer: ['#e84b3c', '#fff'], klinik: ['#f4fbff', '#2b7fb8'], buch: ['#e4d6f2', '#6d4c8f'], kino: ['#3b3b63', '#ffcf3f'], spiel: ['#ffcf6b', '#e8871e'], bad: ['#bfe9f7', '#1c94c4'], bahn: ['#d8a27a', '#1f4e9c'], zoo: ['#dfeec2', '#4d8a35'], sport: ['#eef3f0', '#2f7d32'], rathaus: ['#f3dfb8', '#8a5a32'], werk: ['#cfd8e0', '#e0a100'], kiga: ['#ffe3ef', '#d6467f'], hof: ['#c0503a', '#8a4a2a'], see: ['#e6f6fb', '#1c86b8'], burg: ['#c9c4b8', '#6b6f78'], dorf: ['#f5ead2', '#7a4b2a'] }[t.id];
     const H = ['klinik', 'rathaus', 'schule', 'bahn'].includes(t.id) ? 10 : 7; s.box(sty[0], 0, 0, 0, w, H, d, 0, { shade: .78 }); s.box(sty[1], 0, H, 0, w + .5, .6, d + .5); s.box('#fff', 0, 0, 0, w + .2, .5, d + .2);
     s.box(sty[1], 0, 3.75, d / 2 + .1, 12.4, 2.35, .3); C.t.add(G.plane, '#fff', 0, 4.95, d / 2 + .28, 9.2, 2.3, 1, 0, 0, 0, { uv: atlasUV['t_' + t.id] });
     const doorway = ['feuer', 'werk'].includes(t.id);
@@ -114,17 +113,24 @@ function buildWorld(scene) {
     if (t.id === 'sport') { S(G.ico2, '#fff', 0, y + 2.8, 0, 2.7, 2.7, 2.7); const ip = G.ico.attributes.position; const seen = new Set(); const base = new THREE.IcosahedronGeometry(1, 0).attributes.position; for (let i = 0; i < base.count; i++) { _v.fromBufferAttribute(base, i); const k = _v.toArray().map(a => a.toFixed(2)).join(); if (seen.has(k)) continue; seen.add(k); S(G.sph, '#222', _v.x * 2.2, y + 2.8 + _v.y * 2.2, _v.z * 2.2, .95, .95, .95); } for (const k of [-1, 1]) { s.box('#ccc', k * 10, y, 0, .5, 7, .5); C.l.box('#fff', k * 10, y + 7, .2, 3, 1.6, .4); } }
     if (t.id === 'rathaus') { s.box(sty[0], 0, y, 0, 4.6, 8, 4.6); s.box('#fff', 0, y + 8, 0, 5.2, .5, 5.2); C.r.add(G.cone, '#3f8f7a', 0, y + 11, 0, 3, 5.5, 3); S(G.sph, '#ffd23f', 0, y + 14, 0, .4, .4, .4); S(G.cyl, '#fff', 0, y + 5.6, 2.35, 1.5, .1, 1.5, Math.PI / 2); s.box('#222', 0, y + 5.55, 2.44, .15, 1.1, .06); S(G.box, '#222', .4, y + 5.6, 2.44, .9, .15, .06); for (const k of [-1, 1]) { s.box('#eee', k * 7, y, 5, .12, 5, .12); ['#222', '#d9222a', '#ffcc1f'].forEach((c, i) => s.box(c, k * 7 + .95, y + 4.6 - i * .4, 5, 1.8, .4, .06)); } }
     if (t.id === 'werk') { S(G.cyl6, '#8a97a5', 0, y + 2.9, 0, .55, 5, .5, 0, 0, .7); for (const [a, b] of [[-1.9, 5.1], [1.9, .8]]) { S(G.cyl, '#8a97a5', a, y + b, 0, 1.35, .7, 1.35, Math.PI / 2); S(G.box, sty[0], a * 1.45, y + b + (b > 3 ? .7 : -.7), 0, 1, 1.6, .9, 0, 0, .75); } for (let k = 0; k < 4; k++) S(G.cyl, '#2b2e33', -9.6, .3 + k * .55, 7.6, .62, .5, .62); }
+    if (t.id === 'kiga') { [['#e8455a', -3.2], ['#ffd23f', -1.1], ['#3f8fe0', 1], ['#4caf50', 3.1]].forEach(([c, a], i) => s.add(rbox(1.9, 1.9, 1.9, .25), c, a, y + .95 + (i % 2) * .1, 0, 1, 1, 1, 0, i * .3)); ['#e8455a', '#ff8a3c', '#ffd23f', '#4caf50', '#3f8fe0'].forEach((c, i) => s.add(new THREE.TorusGeometry(5.4 - i * .5, .26, 8, 28, Math.PI), c, 0, y + 1.9, 0)); }
+    if (t.id === 'hof') { C.r.add(G.prism, '#6b3a2c', 0, H + .6, 0, w + 1.4, 5, d + 1.6); s.add(G.prism, '#c0503a', 0, H + .6, 0, w + .1, 4.6, d); s.box('#fff', 0, H + 1, d / 2 - .1, 3, .2, .4); S(G.cyl, '#b8c2ca', 13.5, 4.5, 0, 2.2, 10, 2.2); S(G.sph, '#d8dfe4', 13.5, 9.5, 0, 2.2, 1.6, 2.2); for (let k = 0; k < 5; k++) { S(G.cyl, '#e6c25a', -14 - (k % 3) * 1.9, .8 + (k > 2 ? 1.5 : 0), 3 + (k > 2 ? .9 : 0) * (k - 3), .85, 1.6, .85, Math.PI / 2); } }
+    if (t.id === 'see') { S(G.cyl6, '#fff', 0, y + 2.4, 0, .12, 4.8, .12); for (let k = 0; k < 8; k++) S(G.cone, k % 2 ? '#ffffff' : '#e8455a', 0, y + 5, 0, 3.2 - k * .02, 1.5 + k * .02, 3.2 - k * .02, 0, k * .785); S(new THREE.TorusGeometry(1.5, .5, 10, 24), '#ff8a3c', 5.6, y + 2, 0); for (let k = 0; k < 4; k++) S(G.box, '#fff', 5.6 + Math.cos(k * 1.571) * 1.5, y + 2 + Math.sin(k * 1.571) * 1.5, 0, k % 2 ? 1.1 : .5, k % 2 ? .5 : 1.1, 1.06); }
+    if (t.id === 'burg') { for (const k of [-1, 1]) { S(G.cyl, '#bdb7a8', k * 10, 7, 0, 3.4, 15, 3.4); for (let j = 0; j < 8; j++) S(G.box, '#a9a396', k * 10 + Math.cos(j * .785) * 3.1, 15, Math.sin(j * .785) * 3.1, 1.1, 1.4, 1.1, 0, -j * .785); C.r.add(G.cone, '#a8413a', k * 10, 18, 0, 3.1, 5, 3.1); S(G.cyl6, '#444', k * 10, 21.5, 0, .06, 3, .06); s.box(k > 0 ? '#ffd23f' : '#3f8fe0', k * 10 + .8, 22, 0, 1.6, .9, .06); } for (let k = 0; k < 9; k++) s.box('#a9a396', -7 + k * 1.75, y, d / 2 - .4, 1, 1.3, .8); }
+    if (t.id === 'dorf') { C.r.add(G.prism, '#a34a38', 0, H + .6, 0, w + 1.2, 5, d + 1.4); s.add(G.prism, '#f5ead2', 0, H + .6, 0, w, 4.6, d); const B = '#b5692a'; S(new THREE.TorusGeometry(1.5, .38, 10, 24), B, -1.2, y + 7.2, 0); S(new THREE.TorusGeometry(1.5, .38, 10, 24), B, 1.2, y + 7.2, 0); S(new THREE.TorusGeometry(2.3, .42, 10, 24, Math.PI), B, 0, y + 6.9, 0, 1, 1, 1, 0, 0, Math.PI); for (let k = 0; k < 9; k++) S(G.box, '#fff', Math.cos(k * .7) * 2.2, y + 6.4 + Math.sin(k * 1.7) * 1.6, .4, .14, .14, .14); for (let k = 0; k < 7; k++) s.box('#7a4b2a', -10.5 + k * 3.5, .5, d / 2 + .05, .25, H - .6, .14); }
     for (const k in C) C[k].setBase();
     // Parkbucht: Markierung und Schild
-    const b = t.bay, mk = C.mk, along = t.d.h % 2 === 1; const bx = b.x, bz = b.z, a = along ? b.L : 2.7, c2 = along ? 2.7 : b.L;
-    mk.quadXZ('#4f86c6', bx - a / 2 + .2, bz - c2 / 2 + .1, bx + a / 2 - .2, bz + c2 / 2 - .1, .012);
-    for (const k of [-1, 1]) if (along) mk.quadXZ('#fff', bx + k * (a / 2 - .2) - .08, bz - 1.3, bx + k * (a / 2 - .2) + .08, bz + 1.3, .022); else mk.quadXZ('#fff', bx - 1.3, bz + k * (c2 / 2 - .2) - .08, bx + 1.3, bz + k * (c2 / 2 - .2) + .08, .022);
-    signpost(bx + t.fx * 8 + t.rx * 2.2, bz + t.fz * 8 + t.rz * 2.2, t.d.h, 'park');
-    for (const k of [-10, 10]) trees.push([x + Math.cos(ry) * k + Math.sin(ry) * 8.2, z - Math.sin(ry) * k + Math.cos(ry) * 8.2, .62, 0]);
+    const b = t.bay, mk = C.mk, along = t.h % 2 === 1, by = t.y; const bx = b.x, bz = b.z, a = along ? b.L : 2.7, c2 = along ? 2.7 : b.L;
+    mk.quadXZ('#4f86c6', bx - a / 2 + .2, bz - c2 / 2 + .1, bx + a / 2 - .2, bz + c2 / 2 - .1, by + .012 + (by ? .02 : 0));
+    for (const k of [-1, 1]) if (along) mk.quadXZ('#fff', bx + k * (a / 2 - .2) - .08, bz - 1.3, bx + k * (a / 2 - .2) + .08, bz + 1.3, by + .045); else mk.quadXZ('#fff', bx - 1.3, bz + k * (c2 / 2 - .2) - .08, bx + 1.3, bz + k * (c2 / 2 - .2) + .08, by + .045);
+    signAt(bx + t.fx * 8 + t.rx * 2.2, by, bz + t.fz * 8 + t.rz * 2.2, -t.h * Math.PI / 2, ['park']);
+    if (!t.land) for (const k of [-10, 10]) trees.push([x + Math.cos(ry) * k + Math.sin(ry) * 8.2, z - Math.sin(ry) * k + Math.cos(ry) * 8.2, .62, 0]);
   }
-  function signpost(x, z, h, ...keys) { const C = chunk(x, z), ry = Math.atan2(-DX[h], -DZ[h]); C.s.add(G.cyl6, '#9aa3ab', x, 1.6, z, .045, 3.2, .045); let y = 3.15 + (keys.length - 1) * 0;
-    for (const k of keys) { const sz = 1.15; C.s.setBase(x, y, z, ry); C.t.setBase(x, y, z, ry); C.t.add(G.plane, '#fff', 0, 0, .07, sz, sz, 1, 0, 0, 0, { uv: atlasUV[k] }); C.b.setBase(x, y, z, ry); C.b.add(G.plane, '#8b949b', 0, 0, .055, sz, sz, 1, 0, Math.PI, 0, { uv: atlasUV[k] }); C.s.setBase(); C.t.setBase(); C.b.setBase(); y -= k === 'oneway' ? .9 : 1.1; } }
-  World.signpost = signpost;
+  // Schild an Mast. a ist die Fahrtrichtung, für die es gilt
+  function signAt(x, y0, z, a, keys, o = {}) { const C = chunk(x, z), ry = a, big = o.size || 1.15, wide = k => k in panels; const hs = keys.map(k => wide(k) ? (o.pw || 2.6) / 2 : big), dy = hs.map((h, i) => h * (wide(keys[i]) && keys[i].startsWith('weg') ? .56 : keys[i] === 'oneway' ? .78 : .96)); let top = (o.top || 2.55 + dy[0] / 2 + .3 * (keys.length - 1)); const W0 = keys.some(wide);
+    for (const k of W0 ? [-1, 1] : [0]) { const px = k * (o.pw || 2.6) * .32; C.s.add(G.cyl6, '#9aa3ab', x + Math.cos(ry) * px, y0 + top / 2, z - Math.sin(ry) * px, .05, top + .5, .05); } let y = y0 + top + dy[0] / 2 - .3;
+    keys.forEach((k, i) => { const w = wide(k) ? (o.pw || 2.6) : big, h = hs[i]; const yy = y - dy[i] / 2; for (const g of [C.s, C.t, C.b]) g.setBase(x, yy, z, ry); C.t.add(G.plane, '#fff', 0, 0, .07, w, h, 1, 0, 0, 0, { uv: atlasUV[k] }); C.b.add(G.plane, '#8b949b', 0, 0, .055, w, h, 1, 0, Math.PI, 0, { uv: atlasUV[k] }); for (const g of [C.s, C.t, C.b]) g.setBase(); y -= dy[i] + .04; }); }
+  const signpost = (x, z, h, ...keys) => signAt(x, 0, z, Math.atan2(-DX[h], -DZ[h]), keys);
 
   // ---- Blöcke
   const hasE = k => !!edgeByKey[k]; const cells = [];
@@ -132,7 +138,9 @@ function buildWorld(scene) {
     const oi = i < 0 || i === NX - 1, oj = j < 0 || j === NZ - 1;
     let x0 = i < 0 ? X[0] - OUT : X[i], x1 = i === NX - 1 ? X[i] + OUT : X[i + 1], z0 = j < 0 ? Z[0] - OUT : Z[j], z1 = j === NZ - 1 ? Z[j] + OUT : Z[j + 1];
     const r = { n: !oi && j >= 0 && hasE(`h${i},${j}`) && `h${i},${j}`, s: !oi && j < NZ - 1 && hasE(`h${i},${j + 1}`) && `h${i},${j + 1}`, w: !oj && i >= 0 && hasE(`v${i},${j}`) && `v${i},${j}`, e: !oj && i < NX - 1 && hasE(`v${i + 1},${j}`) && `v${i + 1},${j}` };
-    if (oj && !oi) { if (i === 0) x0 -= HALF; if (i === NX - 2) x1 += HALF; } if (oi && !oj) { if (j === 0) z0 -= HALF; if (j === NZ - 2) z1 += HALF; }
+    const rad = (a, b, h) => { const q = nodes[nid(a, b)].arms[h]; return q && q.edge.kind === 'land' ? q.edge.key : false; };
+    if (oj && !oi) { const jj = j < 0 ? 0 : j, h = j < 0 ? 0 : 2; r.w = rad(i, jj, h); r.e = rad(i + 1, jj, h); if (i === 0 && !r.w) x0 -= HALF; if (i === NX - 2 && !r.e) x1 += HALF; }
+    if (oi && !oj) { const ii = i < 0 ? 0 : i, h = i < 0 ? 3 : 1; r.n = rad(ii, j, h); r.s = rad(ii, j + 1, h); if (j === 0 && !r.n) z0 -= HALF; if (j === NZ - 2 && !r.s) z1 += HALF; }
     if (oi && oj) { if (i < 0) x1 = x0c; else x0 = x1c; if (j < 0) z1 = z0c; else z0 = z1c; cells.push({ i, j, x0, x1, z0, z1, r: {}, corner: true, out: true }); continue; }
     const base = { i, j, x0, x1, z0, z1, r, out: oi || oj };
     if (j === 3) { cells.push({ ...base, z1: RIV0, r: { ...r, s: false }, riv: 1 }); cells.push({ ...base, z0: RIV1, r: { ...r, n: false }, riv: 2 }); } else cells.push(base);
@@ -141,7 +149,7 @@ function buildWorld(scene) {
   for (const c of cells) {
     const { r } = c, L = c.x0 + (r.w ? HALF : 0), Rr = c.x1 - (r.e ? HALF : 0), T = c.z0 + (r.n ? HALF : 0), B = c.z1 - (r.s ? HALF : 0);
     const sh = new THREE.Shape(), P = []; // im Uhrzeigersinn in Welt-xz: NW -> NO -> SO -> SW
-    const cr = (x, z, a, b, r1, r2) => { if (!(r1 && r2)) { P.push([x, z]); return; } const [ax, az] = a, [bx, bz] = b; for (let k = 0; k <= 8; k++) { const t = k / 8 * Math.PI / 2; const cx = x + (ax + bx) * RAD, cz = z + (az + bz) * RAD; P.push([cx - bx * RAD * Math.cos(t) - ax * RAD * Math.sin(t), cz - bz * RAD * Math.cos(t) - az * RAD * Math.sin(t)]); } };
+    const cr = (x, z, a, b, r1, r2) => { if (!(r1 && r2)) { P.push([x, z]); return; } const [ax, az] = a, [bx, bz] = b; const kr = nodes.find(n => n.round && n.city && Math.abs(x - (ax + bx) * HALF - n.x) < .2 && Math.abs(z - (az + bz) * HALF - n.z) < .2); if (kr) { c.kr = true; const p0 = Math.asin(HALF / RND.out); for (let k = 0; k <= 10; k++) { const q = lerp(p0, Math.PI / 2 - p0, k / 10), A = Math.cos(q) * RND.out, B = Math.sin(q) * RND.out; P.push([kr.x + ax * A + bx * B, kr.z + az * A + bz * B]); } return; } for (let k = 0; k <= 8; k++) { const t = k / 8 * Math.PI / 2; const cx = x + (ax + bx) * RAD, cz = z + (az + bz) * RAD; P.push([cx - bx * RAD * Math.cos(t) - ax * RAD * Math.sin(t), cz - bz * RAD * Math.cos(t) - az * RAD * Math.sin(t)]); } };
     const notch = (key, side) => { const t = targets.find(t => t.edge.key === key); if (!t) return; const wantSide = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[side]; if (t.rx !== -wantSide[0] || t.rz !== -wantSide[1]) return; c.target = t; c.tside = side; const h = t.bay.L / 2, D = 2.9, sl = 2.6; const along = (side === 'n' || side === 's'); const m = along ? t.d.a.x + t.fx * t.at : t.d.a.z + t.fz * t.at; const o = { n: [T, 1, 1], s: [B, -1, -1], e: [Rr, -1, 1], w: [L, 1, -1] }[side]; const q = [[-h - sl, 0], [-h, D], [h, D], [h + sl, 0]]; for (const [u, v] of q) { const uu = m + u * o[2], vv = o[0] + v * o[1]; P.push(along ? [uu, vv] : [vv, uu]); } };
     // Ecken: a = Richtung der einlaufenden Kante ins Innere, b = ausgehend
     cr(L, T, [0, 1], [1, 0], r.w, r.n); notch(r.n, 'n'); cr(Rr, T, [-1, 0], [0, 1], r.n, r.e); notch(r.e, 'e'); cr(Rr, B, [0, -1], [-1, 0], r.e, r.s); notch(r.s, 's'); cr(L, B, [1, 0], [0, -1], r.s, r.w); notch(r.w, 'w');
@@ -149,7 +157,7 @@ function buildWorld(scene) {
     const g = new THREE.ExtrudeGeometry(sh, { depth: .15, bevelEnabled: false, curveSegments: 6 }); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, c.corner ? M.grass : M.walk); m.receiveShadow = true; W.add(m); slabs.push(m);
     if (c.corner) { const px = c.i < 0 ? c.x1 - SW : c.x0, pz = c.j < 0 ? c.z1 - SW : c.z0; flat(M.walk, px, pz, px + SW, pz + SW, .17); }
-    else { const ins = SW, gx0 = L + (r.w ? ins : 0), gx1 = Rr - (r.e ? ins : 0), gz0 = T + (r.n ? ins : 0), gz1 = B - (r.s ? ins : 0); c.g = [gx0, gz0, gx1, gz1]; if (c.target) { const pl = 3 + 13; const a = c.tside; const e = [gx0, gz0, gx1, gz1]; if (a === 'n') e[1] += pl; if (a === 's') e[3] -= pl; if (a === 'w') e[0] += pl; if (a === 'e') e[2] -= pl; flat(M.grass, ...e, .17); } else flat(M.grass, gx0, gz0, gx1, gz1, .17); }
+    else { const ins = SW + (c.kr ? 3.8 : 0), gx0 = L + (r.w ? ins : 0), gx1 = Rr - (r.e ? ins : 0), gz0 = T + (r.n ? ins : 0), gz1 = B - (r.s ? ins : 0); c.g = [gx0, gz0, gx1, gz1]; if (c.target) { const pl = 3 + 13; const a = c.tside; const e = [gx0, gz0, gx1, gz1]; if (a === 'n') e[1] += pl; if (a === 's') e[3] -= pl; if (a === 'w') e[0] += pl; if (a === 'e') e[2] -= pl; flat(M.grass, ...e, .17); } else flat(M.grass, gx0, gz0, gx1, gz1, .17); }
   }
   // ---- Bebauung
   let shopN = 0; const isPark = c => c.j === 0 && (c.i === 4 || c.i === 5), isChurch = c => c.i === 3 && c.j === 1;
@@ -161,7 +169,7 @@ function buildWorld(scene) {
     const vn = c.r.n ? D + 5 : 2, vs = c.r.s ? D + 5 : 2; if (c.r.w) push('w', c.r.w, gz0 + vn, gz1 - vs, gx0, -Math.PI / 2); if (c.r.e) push('e', c.r.e, gz0 + vn, gz1 - vs, gx1, Math.PI / 2);
     for (const s of sides) {
       const hor = s.sd === 'n' || s.sd === 's', inw = s.sd === 'n' || s.sd === 'w' ? 1 : -1; const put = (u, dep) => hor ? [u, s.at + inw * dep] : [s.at + inw * dep, u];
-      const isT = c.target && c.tside === s.sd; let segs = [[s.a, s.b]];
+      if (c.out && edgeByKey[s.key].kind === 'land' && (s.sd === 'n' || s.sd === 's' ? s.b - s.a : s.b - s.a) < 9) continue; const isT = c.target && c.tside === s.sd; let segs = [[s.a, s.b]];
       if (isT) { const m = hor ? c.target.d.a.x + c.target.fx * c.target.at : c.target.d.a.z + c.target.fz * c.target.at; const [x, z] = put(m, 3 + 6.5); special(c.target, x, z, s.ry); segs = [[s.a, m - 13], [m + 13, s.b]]; }
       if (isPark(c) || (isChurch(c) && (s.sd === 'w' || s.sd === 's'))) continue;
       const e = edgeByKey[s.key];
@@ -191,40 +199,46 @@ function buildWorld(scene) {
 
   // ---- Markierungen, Schilder, Ampeln, Laternen
   const lamps = []; World.lights = [];
-  const along = (d, t, la) => [d.a.x + d.fx * t + d.rx * la, d.a.z + d.fz * t + d.rz * la];
-  function mrect(d, t0, t1, l0, l1, col = '#ffffff', y = .02) { const [ax, az] = along(d, t0, l0), [bx, bz] = along(d, t1, l1); chunk((ax + bx) / 2, (az + bz) / 2).mk.quadXZ(col, Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), y); }
-  for (const e of edges) {
-    const d = e.fw, bw = e.bw, s1 = d.endArm.sl, s0 = bw.endArm.sl, zb = e.zebra != null ? e.len * e.zebra : null; e.zAt = zb;
-    if (e.ow == null) { for (let t = s0; t < e.len - s1; t += 6) { const near = t < s0 + 10 || t > e.len - s1 - 14, a = t, b = Math.min(t + (near ? 6 : 3), e.len - s1); if (zb && b > zb - 4 && a < zb + 4) continue; mrect(d, a, b, -.07, .07); } }
+  const _al = {}, along = (d, t, la) => { pose(d, t, la, _al); return [_al.x, _al.z]; }, yOn = (d, t) => pose(d, t, 0, _al).y, sgn = (d, t, la, ...k) => signAt(...(([x, z]) => [x, yOn(d, t), z])(along(d, t, la)), pose(d, t, 0, _al).h, k);
+  function mrect(d, t0, t1, l0, l1, col = '#ffffff', y = .02) { const [ax, az] = along(d, t0, l0), [bx, bz] = along(d, t1, l1); chunk((ax + bx) / 2, (az + bz) / 2).mk.quadXZ(col, Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), y + yOn(d, (t0 + t1) / 2)); }
+  for (const e of edges.filter(e => e.kind === 'city')) {
+    const d = e.fw, bw = e.bw, s1 = d.endArm.sl, s0 = bw.endArm.sl, zb = e.zebra != null ? e.len * e.zebra : null; e.zAt = zb; const play = e.cls === 'play';
+    if (play) playStreet(e); else if (e.ow == null) { for (let t = s0; t < e.len - s1; t += 6) { const near = t < s0 + 10 || t > e.len - s1 - 14, a = t, b = Math.min(t + (near ? 6 : 3), e.len - s1); if (zb && b > zb - 4 && a < zb + 4) continue; mrect(d, a, b, -.07, .07); } }
     else { const od = e.fw.ok ? e.fw : e.bw; for (const f of [.3, .68]) { const t = od.len * f; mrect(od, t - 1.6, t + .8, -.12, .12); for (let k = 0; k < 6; k++) mrect(od, t + .8 + k * .25, t + 1.05 + k * .25, -.7 + k * .115, .7 - k * .115); } }
-    if (zb) { for (let k = 0; k < 8; k++) mrect(d, zb - 2, zb + 2, -HALF + .15 + k * 1.05, -HALF + .7 + k * 1.05); for (const q2 of [d, bw]) { const t = q2 === d ? zb : e.len - zb; signpost(...along(q2, t - 2.7, HALF + .6), q2.h, 'zebra'); mrect(q2, t - 3.4, t - 3.1, .15, HALF - .15); } }
+    if (zb && !play) { for (let k = 0; k < 8; k++) mrect(d, zb - 2, zb + 2, -HALF + .15 + k * 1.05, -HALF + .7 + k * 1.05); for (const q2 of [d, bw]) { const t = q2 === d ? zb : e.len - zb; signpost(...along(q2, t - 2.7, HALF + .6), q2.h, 'zebra'); mrect(q2, t - 3.4, t - 3.1, .15, HALF - .15); } }
     for (const q2 of [d, bw]) {
       const a = q2.endArm, L = q2.len, n = q2.b;
       if (q2.ok) {
-        const lat0 = e.ow != null ? -HALF + .15 : .1;
+        const lat0 = e.ow != null ? -HALF + .15 : .1; if (play) { sgn(q2, q2.a.J + 4, HALF + .7, 'play'); sgn(q2, L - a.sl - 1, HALF + .7, 'playend'); mrect(q2, L - a.sl, L - a.sl + .35, .15, HALF - .15, '#c9b8a8'); continue; }
         if (a.ctrl === 'light' || a.ctrl === 'stop') mrect(q2, L - a.sl, L - a.sl + .45, lat0, HALF - .15);
-        if (a.ctrl === 'yield') for (let k = 0; k < 5; k++) mrect(q2, L - a.sl, L - a.sl + .4, .2 + k * .82, .7 + k * .82);
+        if (a.ctrl === 'yield' || a.ctrl === 'round') for (let k = 0; k < 5; k++) mrect(q2, L - a.sl, L - a.sl + .4, .2 + k * .82, .7 + k * .82);
         if (a.ctrl === 'yield' || a.ctrl === 'stop') signpost(...along(q2, L - a.sl + .6, HALF + .7), q2.h, a.ctrl);
-        if (a.ctrl === 'main') signpost(...along(q2, L - a.sl - 5, HALF + .7), q2.h, 'main');
+        if (a.ctrl === 'round') signpost(...along(q2, L - a.sl + .6, HALF + .7), q2.h, 'yield', 'round');
+        if (a.ctrl === 'main' && !a.noSign) signpost(...along(q2, L - a.sl - 5, HALF + .7), q2.h, 'main');
         if (a.ctrl === 'rvl') signpost(...along(q2, L - a.sl - 9, HALF + .7), q2.h, 'rvl');
         if (a.ctrl === 'light') { for (const t of [L - J - 3.4, L - J - .5]) for (let k = 0; k < 9; k++) mrect(q2, t, t + .14, -HALF + .2 + k * .95, -HALF + .75 + k * .95); World.lights.push({ n, h: q2.h, d: q2 }); }
-        const start = q2.a.arms[q2.h], other = q2.a.arms.filter(o => o && o.edge !== e); if (q2.a.type !== 'free') { const p = along(q2, J + 7, HALF + .7), mixed = other.some(o => o.edge.cls !== e.cls); const ks = []; if (e.ow != null) ks.push('oneway'); if (mixed) ks.push(e.cls === 'main' ? 'v50' : 'zone30'); if (ks.length) signpost(...p, q2.h, ...ks.reverse()); if (mixed && e.cls === 'side') { const [cx, cz] = along(q2, J + 13, LANE); const C = chunk(cx, cz); World.roadNum = World.roadNum || []; World.roadNum.push([cx, cz, -q2.h * Math.PI / 2]); } }
+        const other = q2.a.arms.filter(o => o && o.edge !== e && o.edge.cls !== 'play'); if (q2.a.type !== 'free') { const p = along(q2, q2.a.J + 7, HALF + .7), mixed = other.some(o => o.edge.cls !== e.cls); const ks = []; if (e.ow != null) ks.push('oneway'); if (mixed) ks.push(e.cls === 'main' ? 'v50' : 'zone30'); if (ks.length) signpost(...p, q2.h, ...ks.reverse()); if (mixed && e.cls === 'side') { const [cx, cz] = along(q2, J + 13, LANE); const C = chunk(cx, cz); World.roadNum = World.roadNum || []; World.roadNum.push([cx, cz, -q2.h * Math.PI / 2]); } }
       } else { signpost(...along(q2, J + .8, HALF + .7), q2.h, 'noentry'); signpost(...along(q2, J + .8, -HALF - .7), q2.h, 'noentry'); }
     }
     // Laternen und Straßenbäume
     let k = 0; for (let t = 24; t < e.len - 20; t += 13, k++) for (const sd of [1, -1]) { const lamp = (k + (sd > 0 ? 0 : 1)) % 2 === 0; const q2 = sd > 0 ? d : bw, tt = sd > 0 ? t : e.len - t; const T = q2.target; if (T && Math.abs(tt - T.at) < 12) continue; if (zb && Math.abs((sd > 0 ? t : e.len - tt) - zb) < 6) continue; const bridge = e.key[0] === 'v' && +e.key.split(',')[1] === 3; const [px, pz] = along(q2, tt, HALF + (lamp ? .7 : 1.15)); if (lamp) lamps.push([px, pz, q2.h]); else if (!bridge && e.cls === 'main' && tt > 30 && tt < e.len - 30) trees.push([px, pz, .5, 2]); }
   }
+  // Spielstraße: gepflastert, mit Blumenkübeln
+  function playStreet(e) { const d = e.fw, y = .008; for (let t = d.a.J; t < e.len - d.b.J; t += 2) for (let k = 0; k < 4; k++) mrect(d, t, Math.min(t + 2, e.len - d.b.J), -HALF + k * 2.1, -HALF + (k + 1) * 2.1, (Math.round(t / 2) + k) % 2 ? '#c98f78' : '#d6a48c', y);
+    for (const [f, sd] of [[.3, 1], [.62, -1]]) { const [x, z] = along(d, e.len * f, sd * (HALF - .1)), C = chunk(x, z), yy = yOn(d, e.len * f); C.s.box('#8a5a3a', x, yy, z, 1.3, .6, 1.3); for (let k = 0; k < 6; k++) C.s.add(G.ico, pick(['#e8455a', '#ffd23f', '#f06fa8', '#5da63c', '#5da63c']), x + Math.cos(k) * .4, yy + .75, z + Math.sin(k) * .4, .32, .3, .32); }
+    const [bx, bz] = along(d, e.len * .45, -2.9); chunk(bx, bz).s.add(G.sph, '#e8455a', bx, yOn(d, e.len * .45) + .22, bz, .22, .22, .22); }
+  buildLand({ W, M, R, pick, chunk, trees, bushes, flat, house, special, signAt, sgn, along, mrect, mrectY: yOn, playStreet, FAR, collide });
   { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const c = cv.getContext('2d'); c.scale(1, 2); c.fillStyle = '#fff'; c.lineWidth = 7; c.strokeStyle = '#fff'; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.stroke(); txt(c, '30', 64, 68, 60, '#fff'); const tx = new THREE.CanvasTexture(cv); tx.anisotropy = 8; const mt = new THREE.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); const g = new THREE.PlaneGeometry(2.4, 4.4); g.rotateX(-Math.PI / 2); const im = new THREE.InstancedMesh(g, mt, World.roadNum.length); World.roadNum.forEach(([x, z, h], i) => { _m.compose(V3(x, .03, z), _q.setFromEuler(_e.set(0, h, 0)), V3(1, 1, 1)); im.setMatrixAt(i, _m); }); im.receiveShadow = true; im.frustumCulled = false; W.add(im); }
   // Ampeln
   { const n = World.lights.length, lampM = new THREE.InstancedMesh(G.sph, new THREE.MeshBasicMaterial({ toneMapped: false }), n * 6); lampM.frustumCulled = false; World.lampM = lampM;
-    World.lights.forEach((L, i) => { const d = L.d, [x, z] = along(d, d.len - d.endArm.sl + 1.2, HALF + .65), ry = Math.atan2(-d.fx, -d.fz), C = chunk(x, z).s; C.setBase(x, .1, z, ry); C.add(G.cyl6, '#4a5560', 0, 2.9, 0, .09, 5.8, .09); C.add(G.cyl6, '#4a5560', -1.35, 5.7, 0, .07, 2.8, .07, 0, 0, Math.PI / 2);
+    World.lights.forEach((L, i) => { const d = L.d, [x, z] = along(d, d.len - d.endArm.sl + 1.2, HALF + .65), ry = Math.atan2(-DX[d.he], -DZ[d.he]), C = chunk(x, z).s; C.setBase(x, .1, z, ry); C.add(G.cyl6, '#4a5560', 0, 2.9, 0, .09, 5.8, .09); C.add(G.cyl6, '#4a5560', -1.35, 5.7, 0, .07, 2.8, .07, 0, 0, Math.PI / 2);
       [[0, 2.75], [-2.6, 5.35]].forEach(([hx, hy], k) => { C.add(rbox(.5, 1.36, .3, .1), '#20262e', hx, hy, .16); for (let j = 0; j < 3; j++) { C.add(G.cyl, '#20262e', hx, hy + .42 - j * .42 + .14, .4, .19, .02, .19, .1); const p = V3(hx, hy + .42 - j * .42, .32).applyMatrix4(C.base); _m.compose(p, _q.identity(), V3(.155, .155, .155)); lampM.setMatrixAt(i * 6 + k * 3 + j, _m); lampM.setColorAt(i * 6 + k * 3 + j, _c.set('#222')); } }); C.setBase(); L.st = ''; });
     W.add(lampM); }
   World.updateLights = T => { let ch = false; World.lights.forEach((L, i) => { const s = lightState(L.n, L.h, T); if (s === L.st) return; L.st = s; ch = true; const on = [s === 'r' || s === 'ry', s === 'y' || s === 'ry', s === 'g'], C1 = ['#ff2a1f', '#ffb400', '#22e65a'], C0 = ['#3a1210', '#3a2c0c', '#0f3318']; for (let k = 0; k < 2; k++) for (let j = 0; j < 3; j++) World.lampM.setColorAt(i * 6 + k * 3 + j, _c.set(on[j] ? C1[j] : C0[j])); }); if (ch) World.lampM.instanceColor.needsUpdate = true; };
   // Laternen
   { const lb = new GB(), halo = document.createElement('canvas'); halo.width = halo.height = 128; const hc = halo.getContext('2d'), gr = hc.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,140,.75)'); gr.addColorStop(.5, 'rgba(255,200,120,.25)'); gr.addColorStop(1, 'rgba(255,190,110,0)'); hc.fillStyle = gr; hc.fillRect(0, 0, 128, 128);
     const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(halo), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), lamps.length); pool.frustumCulled = false;
-    lamps.forEach(([x, z, h], i) => { const C = chunk(x, z).s, ry = -h * Math.PI / 2; C.setBase(x, .1, z, ry); C.add(G.cyl6, '#3d5a57', 0, 2.5, 0, .07, 5, .07); C.add(G.cyl6, '#3d5a57', 0, .3, 0, .15, .6, .15); C.add(G.cyl6, '#3d5a57', -.5, 5, 0, .05, 1.1, .05, 0, 0, Math.PI / 2); C.add(G.cone, '#3d5a57', -1, 5.05, 0, .42, .3, .42); C.setBase(); lb.setBase(x, .1, z, ry); lb.add(G.sph, '#fff', -1, 4.85, 0, .26, .2, .26); lb.setBase(); const [a, b] = [x - Math.cos(ry) * 1.6, z + Math.sin(ry) * 1.6]; _m.makeTranslation(a, .2, b); pool.setMatrixAt(i, _m); });
+    const lampG = new THREE.SphereGeometry(1, 8, 6); lamps.forEach(([x, z, h], i) => { const C = chunk(x, z).s, ry = -h * Math.PI / 2; C.setBase(x, .1, z, ry); C.add(G.cyl6, '#3d5a57', 0, 2.5, 0, .07, 5, .07); C.add(G.cyl6, '#3d5a57', 0, .3, 0, .15, .6, .15); C.add(G.cyl6, '#3d5a57', -.5, 5, 0, .05, 1.1, .05, 0, 0, Math.PI / 2); C.add(G.cone, '#3d5a57', -1, 5.05, 0, .42, .3, .42); C.setBase(); lb.setBase(x, .1, z, ry); lb.add(lampG, '#fff', -1, 4.85, 0, .26, .2, .26); lb.setBase(); const [a, b] = [x - Math.cos(ry) * 1.6, z + Math.sin(ry) * 1.6]; _m.makeTranslation(a, .2, b); pool.setMatrixAt(i, _m); });
     W.add(lb.mesh(M.lamp, false, false)); pool.visible = false; W.add(pool); World.pool = pool; }
   // Bäume
   { const crown = [new GB(), new GB(), new GB()]; const blob = (g, a) => a.forEach(([x, y, z, r, c], i) => g.add(i ? G.ico : G.ico2, c, x, y, z, r, r * .92, r, 0, x * 3, 0));
@@ -233,20 +247,18 @@ function buildWorld(scene) {
     blob(crown[2], [[0, 4.8, 0, 1.9, '#6bb545'], [.5, 6, .2, 1.4, '#7fc658'], [-.5, 4, -.2, 1.6, '#5da63c']]);
     const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: false }); const tint = [['#ffffff', '#f4ffd8', '#ffe9c0', '#ffd0dc', '#e4ffd6'], ['#ffffff', '#e6ffe8'], ['#ffffff', '#f4ffd8']];
     // Hügel am Horizont
-    const hg = new GB(); for (let k = 0; k < 34; k++) { const a = k / 34 * 6.283 + R() * .1, r = 560 + R() * 160, hx = Math.cos(a) * r, hz = Math.sin(a) * r; if (Math.abs(hz - 66) < 95) continue; const rr2 = 100 + R() * 90, hh = 26 + R() * 46; hg.add(G.sph, pick(['#8fce66', '#7fc05c', '#9ad673', '#86c566']), hx, -6, hz, rr2, hh, rr2 * .8); for (let j = 0; j < 9; j++) { const b = R() * 6.283, f = R() * .7; const tx = hx + Math.cos(b) * f * rr2, tz = hz + Math.sin(b) * f * rr2 * .8; trees.push([tx, tz, 1.6 + R(), R() < .6 ? 1 : 0, -7 + hh * Math.sqrt(1 - f * f)]); } } W.add(hg.mesh(M.solid, false, false));
-    for (let k = 0; k < 260; k++) { const a = R() * 6.283, r = 385 + R() * 150, x = Math.cos(a) * r, z = Math.sin(a) * r * .9; if (Math.abs(z - 66) < 24 || (Math.abs(x) < 350 && z > -292 && z < 266)) continue; trees.push([x, z, .9 + R() * .8, R() < .4 ? 1 : 0]); }
-    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.18, .28, 3, 7).translate(0, 1.5, 0), new THREE.MeshStandardMaterial({ color: 0x8a5f3f, roughness: 1 }), trees.length); trunk.castShadow = true; W.add(trunk); trunk.frustumCulled = false;
-    const near = t => Math.abs(t[0]) < 360 && Math.abs(t[1]) < 300;
-    trees.forEach((t, i) => { _m.compose(V3(t[0], (t[4] ?? .12), t[1]), _q.setFromEuler(_e.set(0, i * 1.7, 0)), V3(t[2], t[2], t[2])); trunk.setMatrixAt(i, _m); });
-    const spots = []; for (let ty = 0; ty < 3; ty++) for (let gx = 0; gx < 4; gx++) for (let gz = 0; gz < 3; gz++) spots.push([ty, gx, gz]);
-    for (const [ty, gx, gz] of spots) { const L = trees.filter(t => t[3] === ty && clamp(Math.floor((t[0] + 360) / 180), 0, 3) === gx && clamp(Math.floor((t[1] + 300) / 200), 0, 2) === gz); if (!L.length) continue; const im = new THREE.InstancedMesh(crown[ty].g || (crown[ty].g = crown[ty].geo()), tm, L.length); im.castShadow = true; im.receiveShadow = true; L.forEach((t, i) => { _m.compose(V3(t[0], (t[4] ?? .12), t[1]), _q.setFromEuler(_e.set(0, i * 2.3, 0)), V3(t[2], t[2] * (.92 + (i % 5) * .05), t[2])); im.setMatrixAt(i, _m); im.setColorAt(i, _c.set(tint[ty][Math.floor(R() * tint[ty].length)])); }); im.computeBoundingSphere(); W.add(im); }
-    const bm = new THREE.InstancedMesh(G.ico2, new THREE.MeshStandardMaterial({ roughness: 1 }), bushes.length); bushes.forEach((b, i) => { _m.compose(V3(b[0], .15 + b[2] * .5, b[1]), _q.identity(), V3(b[2], b[2] * .85, b[2])); bm.setMatrixAt(i, _m); bm.setColorAt(i, _c.set(pick(['#5da63c', '#4a8f33', '#7cbf4d', '#c96a8a']))); }); bm.castShadow = true; bm.frustumCulled = false; W.add(bm); }
+    const hg = new GB(); for (let k = 0; k < 34; k++) { const a = k / 34 * 6.283 + R() * .1, r = 1010 + R() * 130, hx = 50 + Math.cos(a) * r, hz = 30 + Math.sin(a) * r; if (Math.abs(hz - 66) < 130) continue; const rr2 = 100 + R() * 90, hh = 26 + R() * 46; hg.add(G.sph, pick(['#8fce66', '#7fc05c', '#9ad673', '#86c566']), hx, -6, hz, rr2, hh, rr2 * .8); for (let j = 0; j < 9; j++) { const b = R() * 6.283, f = R() * .7; const tx = hx + Math.cos(b) * f * rr2, tz = hz + Math.sin(b) * f * rr2 * .8; trees.push([tx, tz, 1.6 + R(), R() < .6 ? 1 : 0, -7 + hh * Math.sqrt(1 - f * f)]); } } W.add(hg.mesh(M.solid, false, false));
+    const trG = new THREE.CylinderGeometry(.18, .28, 3, 7, 1, true).translate(0, 1.5, 0), trM = new THREE.MeshStandardMaterial({ color: 0x8a5f3f, roughness: 1 });
+    const spots = new Map(); for (const t of trees) { const k = t[3] + ',' + Math.floor(t[0] / 230) + ',' + Math.floor(t[1] / 230); (spots.get(k) || spots.set(k, []).get(k)).push(t); }
+    for (const L of spots.values()) { const ty = L[0][3]; if (!L.length) continue; const im = new THREE.InstancedMesh(crown[ty].g || (crown[ty].g = crown[ty].geo()), tm, L.length); im.castShadow = true; im.receiveShadow = true; L.forEach((t, i) => { _m.compose(V3(t[0], (t[4] ?? .12), t[1]), _q.setFromEuler(_e.set(0, i * 2.3, 0)), V3(t[2], t[2] * (.92 + (i % 5) * .05), t[2])); im.setMatrixAt(i, _m); im.setColorAt(i, _c.set(tint[ty][Math.floor(R() * tint[ty].length)])); }); im.computeBoundingSphere(); W.add(im); const tk = new THREE.InstancedMesh(trG, trM, L.length); tk.castShadow = true; L.forEach((t, i) => { _m.compose(V3(t[0], (t[4] ?? .12), t[1]), _q.identity(), V3(t[2], t[2], t[2])); tk.setMatrixAt(i, _m); }); tk.computeBoundingSphere(); W.add(tk); }
+    const bM = new THREE.MeshStandardMaterial({ roughness: 1 }), bs = new Map(); for (const b of bushes) { const k = Math.floor(b[0] / 120) + ',' + Math.floor(b[1] / 120); (bs.get(k) || bs.set(k, []).get(k)).push(b); }
+    for (const L of bs.values()) { const bm = new THREE.InstancedMesh(G.ico2, bM, L.length); L.forEach((b, i) => { _m.compose(V3(b[0], (b[3] ?? .15) + b[2] * .5, b[1]), _q.identity(), V3(b[2], b[2] * .85, b[2])); bm.setMatrixAt(i, _m); bm.setColorAt(i, _c.set(pick(['#5da63c', '#4a8f33', '#7cbf4d', '#c96a8a']))); }); bm.castShadow = true; bm.computeBoundingSphere(); W.add(bm); } }
   // Boot
   { const b = new GB(); b.add(rbox(9, 1.4, 3, .5), '#e8455a', 0, .5, 0); b.add(rbox(8.4, .3, 2.7, .1), '#fff', 0, 1.3, 0); b.add(rbox(4, 1.7, 2, .2), '#fff', -.6, 2.1, 0); b.box('#6fa3bf', -.6, 2, 0, 3.4, .7, 2.1); b.add(G.cyl, '#ffb400', -1.4, 3.5, 0, .4, 1.3, .4); const m = b.mesh(M.solid); W.add(m); World.anim.push(t => { const p = (t * 5) % 900 - 450; m.position.set(p, -2.25 + Math.sin(t * 1.3) * .08, 66); m.rotation.z = Math.sin(t) * .015; }); }
   // Alles zusammenbauen
   for (const C of chunks.values()) { const put = (g, m, a, b) => { if (!g.empty) { const o = g.mesh(m, a, b); W.add(o); return o; } }; put(C.s, M.solid, true, true); put(C.r, M.roof, true, true); put(C.g, M.glass, false, true); put(C.l, M.lit, false, true); put(C.t, M.sign, false, true); put(C.mk, M.mark, false, true); if (!C.b.empty) { M.back = M.back || new THREE.MeshStandardMaterial({ map: atlas, alphaTest: .4, color: 0x888f96, onBeforeCompile(s) { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = diffuse;'); } }); put(C.b, M.back, true, false); } }
   // Weltgrenze
-  const bx = X[0] - 30, ex = X[NX - 1] + 30, bz = Z[0] - 30, ez = Z[NZ - 1] + 30; colliders.push({ x0: bx - 50, x1: bx, z0: bz - 50, z1: ez + 50 }, { x0: ex, x1: ex + 50, z0: bz - 50, z1: ez + 50 }, { x0: bx, x1: ex, z0: bz - 50, z1: bz }, { x0: bx, x1: ex, z0: ez, z1: ez + 50 });
+  const bx = RING.x0 - 115, ex = RING.x1 + 115, bz = RING.z0 - 115, ez = RING.z1 + 115; colliders.push({ x0: bx - 50, x1: bx, z0: bz - 50, z1: ez + 50 }, { x0: ex, x1: ex + 50, z0: bz - 50, z1: ez + 50 }, { x0: bx, x1: ex, z0: bz - 50, z1: bz }, { x0: bx, x1: ex, z0: ez, z1: ez + 50 });
   buildSky(scene);
 }
 // ---------------------------------------------------------------- Himmel und Tageszeit
@@ -269,4 +281,4 @@ function setTime(scene, k) {
   World.hemi.color.set(t.hemi[0]); World.hemi.groundColor.set(t.hemi[1]); World.hemi.intensity = t.hemi[2]; World.sun.color.set(t.sun); World.sun.intensity = t.si; scene.fog.color.set(t.fog); scene.fog.near = t.f[0]; scene.fog.far = t.f[1];
   const M = World.mats; M.lit.emissiveIntensity = t.night * 1.1; M.lamp.emissiveIntensity = .15 + t.night * 2.4; M.sign.emissiveIntensity = .1 + t.night * .32; World.pool.visible = t.night > 0; World.pool.material.opacity = t.night * .75; World.clouds.material.color.set(t.cloud); World.clouds.material.emissive.set(t.cloud); World.clouds.material.emissiveIntensity = t.night > .9 ? .2 : .45;
 }
-function sunFollow(x, z) { const d = World.t.dir, k = 150 / Math.hypot(...d); const sx = Math.round(x / 4) * 4, sz = Math.round(z / 4) * 4; World.sun.position.set(sx + d[0] * k, d[1] * k, sz + d[2] * k); World.sun.target.position.set(sx, 0, sz); World.dome.position.set(x, 0, z); }
+function sunFollow(x, z, y = 0) { const d = World.t.dir, k = 150 / Math.hypot(...d); const sx = Math.round(x / 4) * 4, sz = Math.round(z / 4) * 4; const sy = Math.round(y); World.sun.position.set(sx + d[0] * k, sy + d[1] * k, sz + d[2] * k); World.sun.target.position.set(sx, sy, sz); World.dome.position.set(x, 0, z); }
