@@ -141,7 +141,7 @@ function placePlayer(d, s) {
   for (const c of Traffic.cars) if (Math.hypot(c.x - A.x, c.z - A.z) < (d.kind === 'city' ? 13 : 26) && Math.abs(c.y - A.y) < 4) respawn(c, A);
 }
 function updatePlayer(dt, inp) {
-  const A = Player.agent, T = Player.car.T, tol = Game.mode === 'easy'; let acc = 0; const vmax = ms(T.vmax * 1.9 + 20);
+  const A = Player.agent, T = Player.car.T, tol = Game.mode === 'easy'; let acc = 0; const vmax = ms(T.vmax);
   const grip = { spar: .93, normal: 1, breit: 1.08 }[Game.cfg.tyre];
   if (inp.gas > 0) { if (A.v < -.2) acc = 9; else acc = T.acc * inp.gas * (1 - Math.pow(clamp(A.v / vmax, 0, 1), 2)); }
   if (inp.brake > 0) { if (A.v > .25) acc = -9.5 * grip * inp.brake; else if (!inp.brakeHeld || A.v < -.1) acc = -2.6 * inp.brake; else acc = 0; }
