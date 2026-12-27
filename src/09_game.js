@@ -78,7 +78,7 @@ function sndIcon() { $('mSnd').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4
 // ---------------------------------------------------------------- Szene
 const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' }); renderer.localClippingEnabled = true; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; let pr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(pr);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .3, 1400);
-initCarMats(); buildWorld(scene); buildPeds(scene); buildTraffic(scene, 30); buildGarage(renderer);
+await lade(.12, 'Häuser werden gebaut'); initCarMats(); await buildWorld(scene); await lade(.72, 'Autos und Fußgänger kommen dazu'); buildPeds(scene); buildTraffic(scene, 30); await lade(.8, 'Die Werkstatt öffnet'); buildGarage(renderer);
 const envs = {}; function applyTime() { setTime(scene, Game.time); const t = World.t; envs[Game.time] = envs[Game.time] || envFrom(renderer, t.top, t.low, Game.time === 'nacht' ? '#20283a' : '#7a8a72', Game.time === 'nacht' ? [[6, 9, 0, 3, 3, 3]] : [[8, 12, 6, 5, 5, 14]]); scene.environment = envs[Game.time]; scene.environmentIntensity = Game.time === 'nacht' ? .5 : .55; renderer.toneMappingExposure = t.exp; } applyTime();
 const head = new THREE.SpotLight('#fff0cc', 260, 46, .52, .7, 1.7); head.visible = false; scene.add(head, head.target);
 // Zielmarkierung
@@ -148,5 +148,9 @@ function frame(dt) {
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); } addEventListener('resize', resize); resize();
 let last = 0, slow = 0, frames = 0, prTry = null, prLock = false; // Auflösung nur senken, wenn es wirklich hilft
  function loop(t) { requestAnimationFrame(loop); if (window.__hold) { last = t; return; } const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .05); if (!document.hidden && raw < .2) { frames++; slow += raw; if (frames >= 90) { const f = frames / slow; if (prTry) { if (f < prTry.f * 1.12) { pr = prTry.pr; prLock = true; renderer.setPixelRatio(pr); resize(); } prTry = null; } else if (!prLock && f < 45 && pr > .8) { prTry = { f, pr }; pr = Math.max(.75, pr * .75); renderer.setPixelRatio(pr); resize(); } frames = slow = 0; } } frame(dt); }
-garageCar(); toTitle(); if (window.speechSynthesis) speechSynthesis.getVoices(); requestAnimationFrame(loop);
+garageCar(); toTitle(); if (window.speechSynthesis) speechSynthesis.getVoices();
+await lade(.88, 'Gleich geht es los');
+{ // Stadt schon hinter der Ladeanzeige einmal zeichnen, dann ruckelt die erste Fahrt nicht
+  applyTime(); head.visible = World.t.night > .3; const t = targetById.werk, p = pose(t.d, t.at - 20, LANE, {}); cam.position.set(p.x, 4, p.z); cam.lookAt(t.bay.x, 1.5, t.bay.z); cam.updateMatrixWorld(); sunFollow(t.bay.x, t.bay.z, 0); renderer.render(scene, cam); }
+await lade(.96); frame(.016); await lade(1); requestAnimationFrame(loop); ladeFertig();
 window.__vs = { THREE, updatePlayer, Ort, REGIONEN, neueRegion, Pad, Rail, RAIL, railStop, railLine, railY, simulateTraffic: dt => { updateTraffic(dt); updatePeds(dt, 0, (e, p) => zebraSafe(e, p) ? 1 : 0); }, Game, Player, Traffic, Rules, Peds, Garage, World, capAt, limAt, pose, lanePos, inCity, groundAt, KINDS, isSolid, respawn, locate, nodes, edges, dedges, targets, scene, cam, renderer, frame, simulate, placePlayer, startCity, denyReason, findRoute, routePoint, lightState, zebraStop, toGarage, updateHUD, hasPrio, setLane, J };

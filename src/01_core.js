@@ -59,8 +59,14 @@ function rbox(w, h, d, r = .08, seg = 4) { // Quader mit runden Kanten
   }
   return rboxCache[key] = g;
 }
+class Zahlen { // wachsende Zahlenliste, viel schneller als ein normales Array
+  constructor() { this.a = new Float32Array(96); this.length = 0; }
+  platz(k) { const n = this.length + k; if (n > this.a.length) { const b = new Float32Array(Math.max(n, this.a.length * 2)); b.set(this.a.subarray(0, this.length)); this.a = b; } return this.a; }
+  push(...w) { const a = this.platz(w.length); for (let i = 0; i < w.length; i++) a[this.length++] = w[i]; }
+  attr(k) { return new THREE.BufferAttribute(this.a.slice(0, this.length), k); }
+}
 class GB {
-  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.base = null; }
+  constructor() { this.p = new Zahlen(); this.n = new Zahlen(); this.c = new Zahlen(); this.u = new Zahlen(); this.base = null; }
   add(geo, col, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, o = {}) {
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(sx, sy, sz));
     if (this.base) _m.premultiply(this.base);
@@ -68,13 +74,15 @@ class GB {
     const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, I = geo.index;
     const cnt = I ? I.count : P.count; _c.set(col); const { r, g, b } = _c;
     const sh = o.shade; // unten etwas dunkler, wirkt wie weicher Schatten
-    for (let k = 0; k < cnt; k++) {
-      const i = I ? I.getX(k) : k;
-      _v.fromBufferAttribute(P, i); const ly = _v.y; _v.applyMatrix4(_m); this.p.push(_v.x, _v.y, _v.z);
-      _v.fromBufferAttribute(N, i).applyMatrix3(_n3).normalize(); this.n.push(_v.x, _v.y, _v.z);
-      const f = sh ? lerp(sh, 1, clamp(ly + .5, 0, 1)) : 1; this.c.push(r * f, g * f, b * f);
-      if (o.uv) { const w = o.uv; this.u.push(lerp(w[0], w[2], U.getX(i)), lerp(w[1], w[3], U.getY(i))); } else this.u.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0);
+    const pa = P.array, na = N.array, ua = U && U.array, ia = I && I.array, m = _m.elements, q = _n3.elements, w = o.uv; let a = this.p.length, t = this.u.length; const p = this.p.platz(cnt * 3), n = this.n.platz(cnt * 3), c = this.c.platz(cnt * 3), u = this.u.platz(cnt * 2);
+    for (let k = 0; k < cnt; k++, a += 3, t += 2) {
+      const i = ia ? ia[k] : k, i3 = i * 3, x = pa[i3], y = pa[i3 + 1], z = pa[i3 + 2], X = na[i3], Y = na[i3 + 1], Z = na[i3 + 2];
+      p[a] = m[0] * x + m[4] * y + m[8] * z + m[12]; p[a + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; p[a + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      const nx = q[0] * X + q[3] * Y + q[6] * Z, ny = q[1] * X + q[4] * Y + q[7] * Z, nz = q[2] * X + q[5] * Y + q[8] * Z, l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); n[a] = nx * l; n[a + 1] = ny * l; n[a + 2] = nz * l;
+      const f = sh ? lerp(sh, 1, clamp(y + .5, 0, 1)) : 1; c[a] = r * f; c[a + 1] = g * f; c[a + 2] = b * f;
+      const uu = ua ? ua[i * 2] : 0, vv = ua ? ua[i * 2 + 1] : 0; if (w) { u[t] = lerp(w[0], w[2], uu); u[t + 1] = lerp(w[1], w[3], vv); } else { u[t] = uu; u[t + 1] = vv; }
     }
+    this.p.length = this.n.length = this.c.length = a; this.u.length = t;
     return this;
   }
   box(col, x, y0, z, w, h, d, ry = 0, o) { return this.add(G.box, col, x, y0 + h / 2, z, w, h, d, 0, ry, 0, o); }
@@ -85,8 +93,8 @@ class GB {
   get empty() { return !this.p.length; }
   geo() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
+    g.setAttribute('position', this.p.attr(3)); g.setAttribute('normal', this.n.attr(3));
+    g.setAttribute('color', this.c.attr(3)); g.setAttribute('uv', this.u.attr(2));
     return g;
   }
   mesh(mat, cast = true, recv = true) { const m = new THREE.Mesh(this.geo(), mat); m.castShadow = cast; m.receiveShadow = recv; return m; }

@@ -6,7 +6,7 @@ function noiseTex(size, base, amp, spots, rep) {
   for (let i = 0; i < size * size; i++) { const v = base + (R() - .5) * amp; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; } c.putImageData(im, 0, 0);
   if (spots) spots(c, R, size); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-function buildWorld(scene) {
+async function buildWorld(scene) {
   const W = World.group; scene.add(W); const R = rng(4711), pick = a => a[Math.floor(R() * a.length)];
   World.signs = []; const atlas = World.atlas = buildAtlas(), M = World.mats;
   M.solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
@@ -245,8 +245,8 @@ function buildWorld(scene) {
   function playStreet(e) { const d = e.fw, y = .008; for (let t = d.a.J; t < e.len - d.b.J; t += 2) for (let k = 0; k < 4; k++) mrect(d, t, Math.min(t + 2, e.len - d.b.J), -HALF + k * 2.1, -HALF + (k + 1) * 2.1, (Math.round(t / 2) + k) % 2 ? '#c98f78' : '#d6a48c', y);
     for (const [f, sd] of [[.3, 1], [.62, -1]]) { const [x, z] = along(d, e.len * f, sd * (HALF - .1)), C = chunk(x, z), yy = yOn(d, e.len * f); C.s.box('#8a5a3a', x, yy, z, 1.3, .6, 1.3); for (let k = 0; k < 6; k++) C.s.add(G.ico, pick(['#e8455a', '#ffd23f', '#f06fa8', '#5da63c', '#5da63c']), x + Math.cos(k) * .4, yy + .75, z + Math.sin(k) * .4, .32, .3, .32); }
     const [bx, bz] = along(d, e.len * .45, -2.9); chunk(bx, bz).s.add(G.sph, '#e8455a', bx, yOn(d, e.len * .45) + .22, bz, .22, .22, .22); }
-  buildRail({ W, M, chunk, sgn, mrect });
-  buildLand({ W, M, R, pick, chunk, trees, bushes, flat, house, special, signAt, sgn, along, mrect, mrectY: yOn, playStreet, FAR, collide });
+  await lade(.3, 'Schienen werden verlegt'); buildRail({ W, M, chunk, sgn, mrect });
+  await lade(.36, 'Felder und Hügel wachsen'); buildLand({ W, M, R, pick, chunk, trees, bushes, flat, house, special, signAt, sgn, along, mrect, mrectY: yOn, playStreet, FAR, collide });
   { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const c = cv.getContext('2d'); c.scale(1, 2); c.fillStyle = '#fff'; c.lineWidth = 7; c.strokeStyle = '#fff'; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.stroke(); txt(c, '30', 64, 68, 60, '#fff'); const tx = new THREE.CanvasTexture(cv); tx.anisotropy = 8; const mt = new THREE.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); const g = new THREE.PlaneGeometry(2.4, 4.4); g.rotateX(-Math.PI / 2); const im = new THREE.InstancedMesh(g, mt, World.roadNum.length); World.roadNum.forEach(([x, z, h], i) => { _m.compose(V3(x, .03, z), _q.setFromEuler(_e.set(0, h, 0)), V3(1, 1, 1)); im.setMatrixAt(i, _m); }); im.receiveShadow = true; im.frustumCulled = false; W.add(im); }
   // Ampeln
   { const n = World.lights.length, lampM = new THREE.InstancedMesh(G.sph, new THREE.MeshBasicMaterial({ toneMapped: false }), n * 6); lampM.frustumCulled = false; World.lampM = lampM;
@@ -254,7 +254,7 @@ function buildWorld(scene) {
       [[0, 2.75], [-2.6, 5.35]].forEach(([hx, hy], k) => { C.add(rbox(.5, 1.36, .3, .1), '#20262e', hx, hy, .16); for (let j = 0; j < 3; j++) { C.add(G.cyl, '#20262e', hx, hy + .42 - j * .42 + .14, .4, .19, .02, .19, .1); const p = V3(hx, hy + .42 - j * .42, .32).applyMatrix4(C.base); _m.compose(p, _q.identity(), V3(.155, .155, .155)); lampM.setMatrixAt(i * 6 + k * 3 + j, _m); lampM.setColorAt(i * 6 + k * 3 + j, _c.set('#222')); } }); C.setBase(); L.st = ''; });
     W.add(lampM); }
   World.updateLights = T => { let ch = false; World.lights.forEach((L, i) => { const s = lightState(L.n, L.h, T); if (s === L.st) return; L.st = s; ch = true; const on = [s === 'r' || s === 'ry', s === 'y' || s === 'ry', s === 'g'], C1 = ['#ff2a1f', '#ffb400', '#22e65a'], C0 = ['#3a1210', '#3a2c0c', '#0f3318']; for (let k = 0; k < 2; k++) for (let j = 0; j < 3; j++) World.lampM.setColorAt(i * 6 + k * 3 + j, _c.set(on[j] ? C1[j] : C0[j])); }); if (ch) World.lampM.instanceColor.needsUpdate = true; };
-  placeSigns();
+  await lade(.6, 'Schilder werden aufgestellt'); placeSigns();
   for (const L of [lamps, trees, bushes]) { const K = L.filter(t => !onRail(t[0], t[1], L === lamps ? 6 : 4.8)); L.length = 0; L.push(...K); }
   // Laternen
   { const lb = new GB(), halo = document.createElement('canvas'); halo.width = halo.height = 128; const hc = halo.getContext('2d'), gr = hc.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,140,.75)'); gr.addColorStop(.5, 'rgba(255,200,120,.25)'); gr.addColorStop(1, 'rgba(255,190,110,0)'); hc.fillStyle = gr; hc.fillRect(0, 0, 128, 128);
