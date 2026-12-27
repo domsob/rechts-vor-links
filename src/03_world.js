@@ -34,7 +34,7 @@ function buildWorld(scene) {
   const collide = (x, z, w, d, ry) => { const s = Math.abs(Math.sin(ry)) > .5; const a = s ? d : w, b = s ? w : d; colliders.push({ x0: x - a / 2, x1: x + a / 2, z0: z - b / 2, z1: z + b / 2 }); };
 
   // ---- Kaimauern, Brücken
-  const q = chunk(0, 60).s; q.box('#b9ab94', 0, -3, RIV0 - .4, FAR * 2, 3.35, .9); q.box('#b9ab94', 0, -3, RIV1 + .4, FAR * 2, 3.35, .9);
+  const q = chunk(0, 60).s;
   const spans = [];
   for (const i of X.map((_, i) => i).filter(i => edgeByKey['v' + i + ',3'])) {
     const x = X[i], L = RIV1 - RIV0; spans.push([x - HALF - SW - .4, x + HALF + SW + .4]); flat(M.asphalt, x - HALF, RIV0, x + HALF, RIV1, 0);
@@ -49,7 +49,7 @@ function buildWorld(scene) {
     }
   }
   for (const [x, w] of [[RING.x0, 14.4], [RING.x1, 14.4], [590, HALF + .9], [-505, HALF + .9]]) spans.push([x - w, x + w]);
-  { let p = -FAR; for (const [a, b] of [...spans.sort((a, b) => a[0] - b[0]), [FAR, FAR]]) { colliders.push({ x0: p, x1: a, z0: RIV0 - .8, z1: RIV1 + .8 });
+  { let p = -FAR; for (const [a, b] of spans) for (const z of [RIV0 - .4, RIV1 + .4]) q.box('#b9ab94', (a + b) / 2, -3, z, b - a, 2.96, .9); for (const [a, b] of [...spans.sort((a, b) => a[0] - b[0]), [FAR, FAR]]) { colliders.push({ x0: p, x1: a, z0: RIV0 - .8, z1: RIV1 + .8 }); for (const z of [RIV0 - .4, RIV1 + .4]) q.box('#b9ab94', (p + a) / 2, -3, z, a - p, 3.35, .9);
       const len = Math.min(a, 420) - Math.max(p, -420), c0 = Math.max(p, -420); if (len > 4) for (const z of [RIV0 - .5, RIV1 + .5]) { q.box('#3f7f8f', c0 + len / 2, 1.05, z, len, .08, .08); for (let k = 0; k <= len; k += 4) q.box('#3f7f8f', c0 + k, .3, z, .09, .8, .09); } p = b; } }
 
   // ---- Häuser
@@ -63,6 +63,7 @@ function buildWorld(scene) {
     if (o.flowers) { s.add(G.box, '#8a5a3a', x, y - h / 2 - .02, z + .25 * f, w, .2, .22); for (let k = 0; k < 4; k++) s.add(G.ico, pick(['#e8455a', '#ff8fb0', '#ffd23f', '#e85fb0']), x - w / 2 + (k + .5) * w / 4, y - h / 2 + .15, z + .27 * f, .15, .13, .15); }
   }
   function house(x, z, ry, w, d, fl, o = {}) {
+    if (onRail(x, z, (Math.abs(Math.sin(ry)) > .5 ? w : d) / 2 + 2.6)) return;
     const C = chunk(x, z); for (const k in C) C[k].setBase(x, (o.y || 0) + .15, z, ry); collide(x, z, w, d, ry);
     const fh = 2.9, gh = 3.4, H = gh + fl * fh, wall = pick(wallCols), roof = pick(roofCols), sh = R() < .5 ? pick(shutter) : null, timber = !o.modern && R() < .24;
     const s = C.s; s.box(timber ? '#f5ead2' : wall, 0, 0, 0, w, H, d, 0, { shade: .72 }); s.box('#b8ab98', 0, 0, 0, w + .16, .55, d + .16);
@@ -227,6 +228,7 @@ function buildWorld(scene) {
   function playStreet(e) { const d = e.fw, y = .008; for (let t = d.a.J; t < e.len - d.b.J; t += 2) for (let k = 0; k < 4; k++) mrect(d, t, Math.min(t + 2, e.len - d.b.J), -HALF + k * 2.1, -HALF + (k + 1) * 2.1, (Math.round(t / 2) + k) % 2 ? '#c98f78' : '#d6a48c', y);
     for (const [f, sd] of [[.3, 1], [.62, -1]]) { const [x, z] = along(d, e.len * f, sd * (HALF - .1)), C = chunk(x, z), yy = yOn(d, e.len * f); C.s.box('#8a5a3a', x, yy, z, 1.3, .6, 1.3); for (let k = 0; k < 6; k++) C.s.add(G.ico, pick(['#e8455a', '#ffd23f', '#f06fa8', '#5da63c', '#5da63c']), x + Math.cos(k) * .4, yy + .75, z + Math.sin(k) * .4, .32, .3, .32); }
     const [bx, bz] = along(d, e.len * .45, -2.9); chunk(bx, bz).s.add(G.sph, '#e8455a', bx, yOn(d, e.len * .45) + .22, bz, .22, .22, .22); }
+  buildRail({ W, M, chunk, sgn, mrect });
   buildLand({ W, M, R, pick, chunk, trees, bushes, flat, house, special, signAt, sgn, along, mrect, mrectY: yOn, playStreet, FAR, collide });
   { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const c = cv.getContext('2d'); c.scale(1, 2); c.fillStyle = '#fff'; c.lineWidth = 7; c.strokeStyle = '#fff'; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.stroke(); txt(c, '30', 64, 68, 60, '#fff'); const tx = new THREE.CanvasTexture(cv); tx.anisotropy = 8; const mt = new THREE.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); const g = new THREE.PlaneGeometry(2.4, 4.4); g.rotateX(-Math.PI / 2); const im = new THREE.InstancedMesh(g, mt, World.roadNum.length); World.roadNum.forEach(([x, z, h], i) => { _m.compose(V3(x, .03, z), _q.setFromEuler(_e.set(0, h, 0)), V3(1, 1, 1)); im.setMatrixAt(i, _m); }); im.receiveShadow = true; im.frustumCulled = false; W.add(im); }
   // Ampeln
@@ -235,6 +237,7 @@ function buildWorld(scene) {
       [[0, 2.75], [-2.6, 5.35]].forEach(([hx, hy], k) => { C.add(rbox(.5, 1.36, .3, .1), '#20262e', hx, hy, .16); for (let j = 0; j < 3; j++) { C.add(G.cyl, '#20262e', hx, hy + .42 - j * .42 + .14, .4, .19, .02, .19, .1); const p = V3(hx, hy + .42 - j * .42, .32).applyMatrix4(C.base); _m.compose(p, _q.identity(), V3(.155, .155, .155)); lampM.setMatrixAt(i * 6 + k * 3 + j, _m); lampM.setColorAt(i * 6 + k * 3 + j, _c.set('#222')); } }); C.setBase(); L.st = ''; });
     W.add(lampM); }
   World.updateLights = T => { let ch = false; World.lights.forEach((L, i) => { const s = lightState(L.n, L.h, T); if (s === L.st) return; L.st = s; ch = true; const on = [s === 'r' || s === 'ry', s === 'y' || s === 'ry', s === 'g'], C1 = ['#ff2a1f', '#ffb400', '#22e65a'], C0 = ['#3a1210', '#3a2c0c', '#0f3318']; for (let k = 0; k < 2; k++) for (let j = 0; j < 3; j++) World.lampM.setColorAt(i * 6 + k * 3 + j, _c.set(on[j] ? C1[j] : C0[j])); }); if (ch) World.lampM.instanceColor.needsUpdate = true; };
+  for (const L of [lamps, trees, bushes]) { const K = L.filter(t => !onRail(t[0], t[1], L === lamps ? 6 : 4.8)); L.length = 0; L.push(...K); }
   // Laternen
   { const lb = new GB(), halo = document.createElement('canvas'); halo.width = halo.height = 128; const hc = halo.getContext('2d'), gr = hc.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,140,.75)'); gr.addColorStop(.5, 'rgba(255,200,120,.25)'); gr.addColorStop(1, 'rgba(255,190,110,0)'); hc.fillStyle = gr; hc.fillRect(0, 0, 128, 128);
     const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(halo), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), lamps.length); pool.frustumCulled = false;

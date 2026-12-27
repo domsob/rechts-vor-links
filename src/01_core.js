@@ -110,6 +110,9 @@ const playEdges = new Set(['h6,1', 'h6,4', 'v4,5']); // Spielstraßen
 // Einbahnstraßen: Kante -> erlaubte Richtung
 const oneWay = { 'v1,1': 0, 'v4,1': 2, 'h3,1': 3, 'h4,3': 1, 'h1,3': 3, 'v4,4': 0 };
 const zebraEdges = { 'h0,2': .5, 'h3,2': .36, 'v3,2': .42, 'v0,1': .5, 'h5,3': .5, 'h3,4': .55, 'h1,0': .62, 'v5,1': .5, 'h4,5': .4, 'v6,2': .5, 'h2,6': .5, 'v7,1': .45, 'h6,1': .74, 'h6,4': .5, 'v4,5': .5 };
+// Bahnstrecke am Nordufer: Lage, Tunnel, Abstand der Haltelinien zur Gleismitte
+const RAIL = { z: 46, x0: -606, x1: 706, half: 4.6 };
+const railY = x => { const k = x < X[0] - OUT ? (X[0] - OUT - x) / 130 : x > X[NX - 1] + OUT ? (x - X[NX - 1] - OUT) / 125 : 0; return lerp(.34, 1.34, smooth(k)); };
 const inCity = (x, z, m = 0) => x > X[0] - OUT - m && x < X[NX - 1] + OUT + m && z > Z[0] - OUT - m && z < Z[NZ - 1] + OUT + m;
 
 // Hügellandschaft: 0 in der Stadt und am Fluss, sonst sanfte Wellen
@@ -202,7 +205,7 @@ road('G1', 'RN', 1, [[110, -430], [165, -470], [335, -470], [410, -395], [500, -
 road('G2', 'RE', 2, [[560, -165], [618, -105], [590, -15], [590, 130]], 'BE', 2, 'main', { r: 55 });
 road('G3', 'BE', 2, [[560, 392], [490, 442], [395, 395], [300, 470]], 'RS', 3, 'main', { r: 58 });
 road('G4', 'RS', 3, [[120, 470], [70, 512], [-90, 512], [-165, 432], [-300, 440], [-350, 500], [-440, 470], [-470, 400]], 'RW', 0, 'main', { r: 48 });
-road('G5', 'RW', 0, [[-470, 200], [-505, 142], [-505, 34], [-484, 0]], 'BW', 0, 'main', { r: 55 });
+road('G5', 'RW', 0, [[-470, 200], [-505, 142], [-505, 20], [-482, -8]], 'BW', 0, 'main', { r: 55 });
 road('G6', 'BW', 0, [[-470, -150], [-540, -215], [-430, -290], [-470, -370], [-410, -430]], 'V1', 1, 'main', { r: 50 });
 road('GV', 'V1', 1, [], 'V2', 1, 'main', { limit: 50, ext: { village: true } });
 road('GP', 'V1', 0, [[-330, -478, 16], [-180, -478, 16]], 'V2', 2, 'play', { limit: 7, lead: 14, ext: { village: true, zebra: .5 } });
@@ -222,6 +225,8 @@ for (const e of edges) if (e.kind !== 'city' && !e.ycalc) {
     if (e.a.city || e.b.city) y = y.map((v, i) => i * st < OUT + 4 ? 0 : v * smooth((i * st - OUT - 4) / 60));
     // Ebene Stelle vor Zielen an der Landstraße
     for (const [ek, x, z] of [['G4', -12, 512], ['G3', 560, 300], ['G1', 252, -470]]) if (e.key === ek) { const q = P.reduce((b, p, i) => Math.hypot(p[0] - x, p[1] - z) < Math.hypot(P[b][0] - x, P[b][1] - z) ? i : b, 0), yq = clamp(y[q], 2, 15); y = y.map((v, i) => lerp(yq, v, smooth((Math.abs(i - q) * st - 24) / 60))); }
+    // Eben über die Gleise
+    { const q = P.findIndex((p, i) => i && (p[1] - RAIL.z) * (P[i - 1][1] - RAIL.z) <= 0); if (q > 0 && P[q][0] > RAIL.x0 && P[q][0] < RAIL.x1) y = y.map((v, i) => { const m = Math.max(0, Math.abs(i - q) * st - 16); return Math.min(lerp(1.3, v, smooth(m / 50)), 1.3 + m * .075); }); }
     // Steigung höchstens 9 Prozent, Anfang und Ende bleiben auf Knotenhöhe
     const G = .09 * st; for (let it = 0; it < 3; it++) { y[0] = ya; y[n] = yb; for (let i = 1; i < n; i++) { const a = Math.max(0, i * st - 13) * .09, b = Math.max(0, (n - i) * st - 13) * .09, lo = Math.max(ya - a, yb - b), hi = Math.min(ya + a, yb + b); y[i] = lo > hi ? (lo + hi) / 2 : clamp(y[i], lo, hi); } for (let i = 1; i < n; i++) y[i] = clamp(y[i], y[i - 1] - G, y[i - 1] + G); for (let i = n - 1; i > 0; i--) y[i] = clamp(y[i], y[i + 1] - G, y[i + 1] + G); }
   }
@@ -324,6 +329,8 @@ function locate(x, z, y = null) { // nächste Straße, Kreuzungsbereich, Fahrbah
   if (!r.road) for (const t of targets) if (Math.abs((x - t.bay.x) * t.fx + (z - t.bay.z) * t.fz) < t.bay.L / 2 + 1.5 && Math.abs((x - t.bay.x) * t.rx + (z - t.bay.z) * t.rz) < 1.9) { r.road = true; r.bay = t; }
   return r;
 }
+// Bahnübergänge
+for (const e of edges) if (e.kind === 'city' || e.kind === 'land') for (let k = 1; k < e.pts.length; k++) { const a = e.pts[k - 1], b = e.pts[k]; if ((a[1] - RAIL.z) * (b[1] - RAIL.z) < 0) { const t = (RAIL.z - a[1]) / (b[1] - a[1]); e.rail = { at: lerp(e.cl[k - 1], e.cl[k], t) }; } }
 // ---------------------------------------------------------------- Ziele
 const targets = [
   ['eis', 'Eisdiele', 'zur Eisdiele', 'h2,2', 2], ['pizza', 'Pizzeria', 'zur Pizzeria', 'v4,2', 2], ['schule', 'Schule', 'zur Schule', 'v2,1', 2],

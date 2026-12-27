@@ -53,9 +53,12 @@ Object.assign(signDraw, {
   chevR(c) { rr(c, 4, 4, 248, 248, 8, '#fff'); c.fillStyle = '#c81420'; c.beginPath(); c.moveTo(56, 16); c.lineTo(122, 16); c.lineTo(212, 128); c.lineTo(122, 240); c.lineTo(56, 240); c.lineTo(146, 128); c.closePath(); c.fill(); },
   chevL(c) { c.save(); c.translate(256, 0); c.scale(-1, 1); signDraw.chevR(c); c.restore(); },
   ghost(c) { rr(c, 4, 4, 248, 248, 14, '#ffd400', '#111'); c.save(); c.translate(128, 100); c.scale(.72, .72); c.translate(-128, -128); signDraw.noentry(c); c.restore(); txt(c, 'FALSCH', 128, 218, 52, '#111'); },
+  andreas(c) { for (const s of [-1, 1]) { c.save(); c.translate(128, 128); c.rotate(s * .62); c.fillStyle = '#555'; c.fillRect(-28, -127, 56, 254); c.fillStyle = '#c81420'; c.fillRect(-25, -124, 50, 248); c.fillStyle = '#fff'; c.fillRect(-25, -78, 50, 156); c.restore(); } c.save(); c.translate(128, 128); c.rotate(.62); c.fillStyle = '#fff'; c.fillRect(-25, -78, 50, 156); c.restore(); },
+  railwarn(c) { warn(c, c => { c.beginPath(); c.roundRect(-34, -44, 68, 74, 14); c.fill(); path(c, [[-26, 36], [-38, 48]], 7); path(c, [[26, 36], [38, 48]], 7); path(c, [[-34, 44], [34, 44]], 5); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(-24, -34, 48, 28, 6); c.fill(); for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 19, 14, 7, 0, 7); c.fill(); } }); },
+  rbake3(c) { bake(c, 3, '#c81420'); }, rbake2(c) { bake(c, 2, '#c81420'); }, rbake1(c) { bake(c, 1, '#c81420'); },
   keepgap(c) { rr(c, 6, 6, 244, 244, 18, '#0a56a8', '#fff'); miniCar(c, 128, 64, 1.1, '#fff'); miniCar(c, 128, 196, 1.1, '#fff'); path((c.strokeStyle = '#ffd400', c), [[128, 98], [128, 152]], 9); path(c, [[112, 98], [144, 98]], 9); path(c, [[112, 152], [144, 152]], 9); },
 });
-function bake(c, n) { rr(c, 72, 4, 112, 248, 6, '#0a56a8', '#fff'); c.save(); c.beginPath(); c.rect(80, 12, 96, 232); c.clip(); c.strokeStyle = '#fff'; c.lineWidth = 20; for (let k = 0; k < n; k++) { const y = 128 + (k - (n - 1) / 2) * 62; c.beginPath(); c.moveTo(70, y + 30); c.lineTo(186, y - 30); c.stroke(); } c.restore(); }
+function bake(c, n, red) { rr(c, 72, 4, 112, 248, 6, red ? '#fff' : '#0a56a8', red ? null : '#fff'); c.save(); c.beginPath(); c.rect(80, 12, 96, 232); c.clip(); c.strokeStyle = red || '#fff'; c.lineWidth = 20; for (let k = 0; k < n; k++) { const y = 128 + (k - (n - 1) / 2) * 62; c.beginPath(); c.moveTo(70, y + 30); c.lineTo(186, y - 30); c.stroke(); } c.restore(); }
 // Breite Tafeln (512 x 256): Ortsschilder, Wegweiser, Autobahntafeln
 const F2 = 'Arial, sans-serif', fit = (c, s, x, y, z, w, f) => { c.font = `bold ${z}px ${F2}`; while (c.measureText(s).width > w) c.font = `bold ${--z}px ${F2}`; txt(c, s, x, y, z, f); };
 const panels = {};

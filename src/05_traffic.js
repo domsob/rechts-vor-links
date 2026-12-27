@@ -23,7 +23,7 @@ const spawnEdges = {};
 function respawn(c, avoid) { // neu einsetzen, mit Spieler immer in seiner weiteren Umgebung
   const E = spawnEdges[c.kind] || (spawnEdges[c.kind] = (() => { const L = dedges.filter(d => mayUse(c, d) && d.cls !== 'play' && d.laneLen > 24 && (c.kind !== 'truck' || d.kind !== 'ramp')); let t = 0; const cum = L.map(d => t += d.laneLen * (d.kind === 'bahn' ? 1.5 : 1)); return { L, cum, t }; })());
   for (let k = 0; k < 260; k++) {
-    const u = Math.random() * E.t; let a = 0, b = E.L.length - 1; while (a < b) { const m = a + b >> 1; if (E.cum[m] < u) a = m + 1; else b = m; } const d = E.L[a], s = 4 + Math.random() * (d.laneLen - 12), p = lanePos(d, s, {}, c.base);
+    const u = Math.random() * E.t; let a = 0, b = E.L.length - 1; while (a < b) { const m = a + b >> 1; if (E.cum[m] < u) a = m + 1; else b = m; } const d = E.L[a], s = 4 + Math.random() * (d.laneLen - 12), p = lanePos(d, s, {}, c.base); if (d.edge.rail && Math.abs(p.z - RAIL.z) < c.L / 2 + 7) continue;
     if (avoid) { const dx = p.x - avoid.x, dz = p.z - avoid.z, q = Math.hypot(dx, dz), front = -dx * Math.sin(avoid.h) - dz * Math.cos(avoid.h) > 0; if (q < (k > 230 ? 60 : inCity(avoid.x, avoid.z) ? 100 : front ? 250 : 110) || q > (k < 200 ? 430 : 900)) continue; }
     if (Traffic.cars.some(o => o !== c && o.d && Math.hypot(o.x - p.x, o.z - p.z) < 9 + (o.L + c.L) / 2)) continue;
     setLane(c, d, s); c.off = c.offT = c.base; c.v = Math.min(capAt(d, d.sJ + s), KINDS[c.kind].v) * .7; c.x = p.x; c.y = p.y; c.z = p.z; c.h = p.h; return;
@@ -62,8 +62,8 @@ function denyReason(me, conn, dist) {
   return '';
 }
 function estConns(d) { if (d.b.round) return d.next; const b = Player.blink; const want = b === 'r' ? 1 : b === 'l' ? 3 : 0; const e = d.next.filter(c => c.mov === want); return e.length ? e : d.next; }
-function zebraStop(d, s, v) { // Abstand bis zur Haltelinie, wenn dort jemand quert
-  const e = d.edge; if (e.zAt == null) return null; const zs = (d === e.fw ? e.zAt : e.len - e.zAt) - d.sJ - 2.6 - 2.5; const gap = zs - s; if (gap < -1.2) return null;
+function zebraStop(d, s, v, L = 5) { // Abstand bis zur Haltelinie, wenn dort jemand quert
+  const e = d.edge; if (e.zAt == null) return null; const zs = (d === e.fw ? e.zAt : e.len - e.zAt) - d.sJ - 2.6 - L / 2; const gap = zs - s; if (gap < -1.2) return null;
   for (const p of Peds.list) if (p.e === e && (p.st === 'cross' || p.st === 'wait')) { if (p.st === 'wait' && gap < v * v / 12 - .3) continue; return gap; } return null;
 }
 // Spurwechsel auf der Autobahn und Überholen von Radfahrern
@@ -91,7 +91,7 @@ function steerLane(c, dt) {
   const r = (d.kind === 'bahn' ? 1.5 : 1.3) * dt * Math.min(1, c.v / 2.5), df = clamp(c.offT - c.off, -r, r); c.off += df; c.yaw = damp(c.yaw || 0, c.v > 3 ? -Math.atan2(df / dt, c.v) : 0, 6, dt);
 }
 function updateTraffic(dt) {
-  Traffic.T += dt; const P = Player.agent, K = Traffic.cars, act = Player.active, town = inCity(P.x, P.z, 40), vis = town ? 210 : 480;
+  Traffic.T += dt; Rail.update(dt); const P = Player.agent, K = Traffic.cars, act = Player.active, town = inCity(P.x, P.z, 40), vis = town ? 210 : 480;
   for (const c of K) {
     const far = act ? Math.hypot(c.x - P.x, c.z - P.z) : 0; if (act && (far > 500 || (c.lost && far > 200))) { respawn(c, P); continue; }
     steerLane(c, dt); const link = c.next.link;
@@ -103,8 +103,8 @@ function updateTraffic(dt) {
         if (['yield', 'rvl', 'round', 'play'].includes(ctrl)) lim = Math.min(lim, Math.sqrt(4.5 * 4.5 + 2 * 2.4 * Math.max(0, dist)));
         if (dist < c.v * c.v / 5 + 5) { why = denyReason(c, c.next, dist); if (why) { gaps.push(dist); if (why === 'player' || why === 'player0') c.hindP = why === 'player' && c.v > .6; } if (dist < 1.2 && c.v < .35) { c.stopped = true; c.wait += dt; } if (!why && dist < .15) c.commit = true; }
       }
-      const z = zebraStop(c.d, c.s, c.v); if (z != null) gaps.push(z);
-    } else { lim = Math.min(lim, c.conn.node.round ? 6.2 : c.conn.mov === 0 ? capAt(c.conn.out, c.conn.out.sJ) : c.conn.mov === 1 ? 5 : 6); const z = zebraStop(c.conn.out, c.cs - c.conn.len, c.v); if (z != null && z < 14) gaps.push(z); }
+      const z = zebraStop(c.d, c.s, c.v, Math.max(5, c.L)); if (z != null) gaps.push(z); if (c.d.edge.rail) { const g = railStop(c.d, c.s, c.v, c.L, c); if (g != null) { gaps.push(g); if (g < 3) why = why || 'light'; } }
+    } else { lim = Math.min(lim, c.conn.node.round ? 6.2 : c.conn.mov === 0 ? capAt(c.conn.out, c.conn.out.sJ) : c.conn.mov === 1 ? 5 : 6); const z = zebraStop(c.conn.out, c.cs - c.conn.len, c.v, Math.max(5, c.L)); if (z != null && z < 14) gaps.push(z); if (c.conn.out.edge.rail) { const g = railStop(c.conn.out, c.cs - c.conn.len, c.v, c.L, c); if (g != null) gaps.push(g); } }
     // Freie Bahn voraus prüfen
     const look = c.v * c.v / 6 + 9; let blocked = null; const R2 = (look + 8) ** 2, near = []; for (const o of K) if (o !== c && (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < R2 && Math.abs(o.y - c.y) < 3) near.push(o); const pNear = act && far < look + 6 && Math.abs(P.y - c.y) < 3, peds = c.d.edge.zAt != null || c.conn || c.next.out.edge.zAt != null, wd = c.kind === 'bike' ? 1.3 : 2.4;
     if (near.length || pNear || peds) for (let a = c.L / 2 + .8; a < look && !blocked; a += 1.5) {
@@ -189,15 +189,17 @@ const RULES = {
   leftlane: { sec: 10, sign: 'autobahn', title: 'Links geblieben', say: 'Auf der Autobahn fährt man rechts. Links ist nur zum Überholen da. Danach geht es zurück nach rechts.' },
   rightover: { sec: 15, sign: 'autobahn', title: 'Rechts überholt', say: 'Auf der Autobahn überholt man nur links. Rechts rechnet niemand mit dir.' },
   gap: { sec: 10, sign: 'keepgap', title: 'Zu dicht aufgefahren', say: 'Halte Abstand! Die Regel heißt halber Tacho. Bei 100 km/h sind das 50 Meter.' },
+  rail: { sec: 30, sign: 'andreas', title: 'Bei Rot über den Bahnübergang', say: 'Halt! Bei rotem Licht oder geschlossener Schranke wartest du vor dem Andreaskreuz. Ein Zug ist schwer und kann nicht schnell bremsen.' },
+  railstand: { sec: 20, sign: 'railwarn', title: 'Auf den Gleisen gestanden', say: 'Auf den Gleisen darf man nie stehen bleiben. Fahr erst los, wenn auf der anderen Seite genug Platz für dein Auto ist.' },
   crash: { sec: 20, sign: 'crash', title: 'Unfall gebaut', say: 'Das hat gerumst! Zum Glück ist niemand verletzt. Halte mehr Abstand und bremse früher.' },
 };
 const Rules = {
   t: {}, cool: 0,
-  reset() { this.t = {}; this.pj = null; this.prevF = null; this.minV = 9; this.cool = 2; this.zPrev = null; Player.agent.inJ = null; this.overT = 0; this.wasLim = null; this.limT = 0; },
+  reset() { this.t = {}; this.pj = null; this.prevF = null; this.minV = 9; this.cool = 2; this.zPrev = null; Player.agent.inJ = null; this.overT = 0; this.rPrev = null; this.wasLim = null; this.limT = 0; },
   crash(c) { if (this.cool > 0) return; const A = Player.agent; const j = A.inJ; if (j) { const me = j.d.next.find(k => k === (estConns(j.d)[0])), oc = c.conn || (c.d && c.next); if (me && oc && oc.node === j.node && oc.in !== j.d && hasPrio(oc, me)) return this.fire(this.prioKind(j.d, oc)); } this.fire('crash'); },
   prioKind(d, oc) { if (d.endCtrl === 'round' || d.endCtrl === 'play') return d.endCtrl; const rel = (oc.in.he - d.he + 4) % 4; if (rank[oc.in.endCtrl] === rank[d.endCtrl] && rel === 2) return 'left'; return d.endCtrl === 'rvl' ? 'rvl' : d.endCtrl === 'light' ? 'left' : d.endCtrl === 'main' ? 'left' : 'yield'; },
   fire(k, o = {}) { if (this.cool > 0 || !Player.active) return; this.cool = 3; const A = Player.agent; let d = null, s = 0; const j = A.inJ || this.lastJ;
-    if (['red', 'stop', 'yield', 'rvl', 'left', 'blink', 'round', 'play', 'bikeright'].includes(k) && j) { d = j.d; s = d.laneLen - 15; } else if (k === 'oneway') { d = Player.lastD; s = d.laneLen - 15; } else if (k === 'zebra' || k === 'playped') { d = A.hd; s = (d === d.edge.fw ? d.edge.zAt : d.len - d.edge.zAt) - d.sJ - 16; } else if (['speed', 'leftlane', 'rightover', 'gap', 'merge'].includes(k)) d = null; else if (k === 'crash') { d = A.inJ ? A.inJ.d : A.hd; s = A.inJ ? d.laneLen - 15 : A.along - d.sJ - 10; } else { d = A.hd && A.hd.ok && !Player.loc.node ? A.hd : Player.lastD; s = d === A.hd ? A.along - d.sJ : d.laneLen - 13; }
+    if (['red', 'stop', 'yield', 'rvl', 'left', 'blink', 'round', 'play', 'bikeright'].includes(k) && j) { d = j.d; s = d.laneLen - 15; } else if (k === 'oneway') { d = Player.lastD; s = d.laneLen - 15; } else if (k === 'zebra' || k === 'playped') { d = A.hd; s = (d === d.edge.fw ? d.edge.zAt : d.len - d.edge.zAt) - d.sJ - 16; } else if (k === 'rail' || k === 'railstand') { d = o.d; s = Math.max(2, railLine(d) - d.sJ - 6); } else if (['speed', 'leftlane', 'rightover', 'gap', 'merge'].includes(k)) d = null; else if (k === 'crash') { d = A.inJ ? A.inJ.d : A.hd; s = A.inJ ? d.laneLen - 15 : A.along - d.sJ - 10; } else { d = A.hd && A.hd.ok && !Player.loc.node ? A.hd : Player.lastD; s = d === A.hd ? A.along - d.sJ : d.laneLen - 13; }
     if (d && !d.ok) { d = d.rev.ok ? d.rev : Player.lastD; s = d.laneLen - Math.max(6, s); } if (d) s = clamp(s, 1, d.laneLen - 6); Game.police(k, d ? { d, s } : null, o); },
   update(dt) {
     const A = Player.agent, L = Player.loc; this.cool = Math.max(0, this.cool - dt); const easy = Game.mode === 'easy', t = this.t; if (!L) return; const inNode = L.node && L.node.type !== 'free' || L.node;
@@ -236,6 +238,9 @@ const Rules = {
         t.left = A.latR < 0 && rf > 110 && ahead > 40 ? (t.left || 0) + dt : 0; if (t.left > 9 && t.left - dt <= 9 && easy) Game.toast('Fahr wieder nach rechts, links ist zum Überholen'); if (t.left > (easy ? 20 : 12)) { t.left = 0; this.fire('leftlane'); return; }
         if (tick('gap', kmh(A.v) > 75 && ahead < kmh(A.v) * (easy ? .16 : .24) && av < A.v + 1, easy ? 3.5 : 2.5)) { t.gap = 0; this.fire('gap'); return; }
       } } else this.prevE = null;
+    // Bahnübergang
+    if (hd && hd.edge.rail && !L.node) { const cr = hd.edge.rail.cr, F = railLine(hd) - A.along - 2.1, T = Rail.train; if (this.rE === hd && this.rPrev > 0 && F <= 0 && A.v > .3 && cr.st === 'r') { this.fire('rail', { d: hd }); return; } this.rPrev = F; this.rE = hd;
+      if (T && Math.abs(A.z - RAIL.z) < 3.8 && cr.q > -T.len && cr.q < T.v * 4.5 + 3) { if (cr.q < 2) this.cool = 0; this.fire(cr.q < 2 ? 'rail' : 'railstand', { d: hd }); return; } } else this.rPrev = null;
     // Zebrastreifen
     const e = L.edge; if (e && e.zAt != null && hd && aligned && !L.node) { const zp = hd === e.fw ? e.zAt : e.len - e.zAt, F = zp - 2.2 - A.along - 2.1; for (const p of Peds.list) if (p.e === e && p.st === 'wait' && p.t < dt * 1.5) p.pOK = F > A.v * A.v / 8 + 7 || F < -5; if (this.zPrev != null && this.zE === hd && this.zPrev > 0 && F <= 0 && A.v > .5) { for (const p of Peds.list) if (p.e === e) { const lat = hd === e.fw ? p.lat : -p.lat, dir = hd === e.fw ? p.dirL : -p.dirL; const cr = p.st === 'cross' && p.seen > 1.5 && !((lat - A.latR) * dir > 2.2); if (cr || (p.st === 'wait' && p.pOK && p.t > .5)) { this.fire(e.cls === 'play' ? 'playped' : 'zebra'); return; } } } this.zPrev = F; this.zE = hd; } else this.zPrev = null;
     for (const p of Peds.list) if (p.st === 'cross' && !p.jump) { const dx = p.x - A.x, dz = p.z - A.z, fx = -Math.sin(A.h), fz = -Math.cos(A.h), f = dx * fx + dz * fz, r = Math.abs(dx * -fz + dz * fx); if (Math.abs(f) < 2.9 && r < 1.3 && Math.abs(A.v) > 1) { p.jump = .6; if (p.seen > 1.2) { this.fire(p.e.cls === 'play' ? 'playped' : 'zebra'); return; } } }

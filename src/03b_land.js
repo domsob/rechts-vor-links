@@ -17,6 +17,7 @@ function buildLand(ctx) {
   for (const e of land) for (let s = 0; s <= e.len; s += 3) { if (isBr(e, s) && e.bridge) continue; const c = (e.wl + e.wr) / 2; pose(e.fw, s, c, P); put({ x: P.x, z: P.z, y: P.y, w: (e.wr - e.wl) / 2, e }); }
   for (const n of nodes) if (!n.city && !n.link) put({ x: n.x, z: n.z, y: n.y, w: n.round ? 15 : 9 });
   for (const t of targets) if (t.land) for (const [u, v] of [[-14, 14], [0, 14], [14, 14], [-14, 24], [0, 24], [14, 24]]) put({ x: t.bay.x + t.fx * u + t.rx * (v - 6), z: t.bay.z + t.fz * u + t.rz * (v - 6), y: t.y, w: 9 });
+  for (let x = RAIL.x0 - 8; x <= RAIL.x1 + 8; x += 8) if (!inCity(x, RAIL.z)) put({ x, z: RAIL.z, y: railY(x) - .2, w: 3 });
   const vy = nodeByKey.V1.y; for (let x = -350; x <= -160; x += 14) for (let z = -505; z <= -402; z += 14) put({ x, z, y: vy, w: 7 });
   const nearRoad = (x, z, rad = 70) => { let d = 1e9; const bx = Math.floor(x / 40), bz = Math.floor(z / 40), r = Math.ceil(rad / 40); for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const L = bins.get((bx + i) * 1000 + bz + j); if (L) for (const s of L) d = Math.min(d, Math.hypot(s.x - x, s.z - z) - s.w); } return d; };
   function shape(x, z) {
