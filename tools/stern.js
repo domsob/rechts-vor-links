@@ -1,0 +1,4 @@
+// Sternprüfung für die Browserkonsole. Erst autopilot.js laden, dann stern(['sanft', 'normal', 'grob'], ['stadt', 'land', 'bahn'], n)
+// sanft rollt früh aus, normal bremst spät, grob drückt Gas und Bremse wie auf der Tastatur immer ganz durch. Ergebnis in __stern
+window.stern = (arten, strecken, n) => { const v = __vs, S = window.__stern = { L: [], done: false }, J = []; for (let k = 0; k < n; k++) for (const a of arten) for (const s of strecken) J.push([a, s]);
+  const go = () => { const j = J.shift(); if (!j) { S.done = true; window.__sanft = window.__digital = false; return; } const [a, s] = j; window.__sanft = a === 'sanft'; window.__digital = a === 'grob'; v.Game.trip = s; const r = runRides(1, 'pro', 500)[0], E = v.Eco; S.L.push([a, s, r.r, r.T, +E.soll.toFixed(1), +E.weg.brems.toFixed(1), +E.weg.gas.toFixed(1), +E.weg.tempo.toFixed(1), Math.round(E.voll() * 100), r.end, r.viol.map(q => q.slice(0, 90)).join('|')]); setTimeout(go, 0); }; go(); };

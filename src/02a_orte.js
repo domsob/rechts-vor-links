@@ -38,13 +38,14 @@ const REGIONEN = [
   ['Hochschwarzwald', 'Neustadt', 'Landkreis Breisgau-Hochschwarzwald', 'Hinterzarten,Löffingen,Lenzkirch,Kirchzarten,Schluchsee', 'zur Burg Staufen', 'zum Titisee'],
   ['Hegau', 'Singen', 'Landkreis Konstanz', 'Engen,Gottmadingen,Gaienhofen,Hilzingen,Rielasingen', 'zur Festung Hohentwiel', 'zum Steißlinger See'],
 ];
-const Ort = { region: '', stadt: '', kreis: '', dorf: '', burg: '', see: '', last: -1, atlas: null, redraw: [] };
+const Ort = { region: '', stadt: '', kreis: '', dorf: '', dorf2: '', burg: '', see: '', last: -1, atlas: null, redraw: [] };
 // Vor jeder Fahrt: andere Region auslosen, Tafeln und Ziele neu beschriften
 function neueRegion(i) {
   if (i == null) do i = Math.floor(Math.random() * REGIONEN.length); while (i === Ort.last); Ort.last = i;
   const [region, stadt, kreis, d, burg, see] = REGIONEN[i], D = d.split(','), kurz = s => s.replace(/^zu[rm] /, '');
-  Object.assign(Ort, { region, stadt, kreis, dorf: D[Math.floor(Math.random() * D.length)], burg: kurz(burg), see: kurz(see) });
-  Object.assign(targetById.burg, { name: Ort.burg, zu: burg }); Object.assign(targetById.see, { name: Ort.see, zu: see }); targetById.dorf.zu = `zum Gasthof in ${Ort.dorf}`;
+  const v = Math.floor(Math.random() * D.length), w = (v + 1 + Math.floor(Math.random() * (D.length - 1))) % D.length;
+  Object.assign(Ort, { region, stadt, kreis, dorf: D[v], dorf2: D[w], burg: kurz(burg), see: kurz(see) });
+  Object.assign(targetById.burg, { name: Ort.burg, zu: burg }); Object.assign(targetById.see, { name: Ort.see, zu: see }); targetById.dorf.zu = `zum Gasthof in ${Ort.dorf}`; targetById.baeck.zu = `zur Bäckerei in ${Ort.dorf2}`;
   if (Ort.atlas) { Ort.redraw.forEach(f => f()); Ort.atlas.needsUpdate = true; }
 }
 neueRegion();

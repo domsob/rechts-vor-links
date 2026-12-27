@@ -209,7 +209,7 @@ road('LW', '0,6', 3, [[-400, 290]], 'RW', 3, 'main', { zones: [[0, 50], [T50, 70
 road('LB', '0,2', 3, [[-346, -64], [-392, -82]], 'BW', 3, 'side', { r: 60, zones: [[0, 50], [T50, 70]] });
 road('LO', '7,5', 1, [[442, 202], [486, 220]], 'BE', 1, 'side', { r: 60, zones: [[0, 50], [T50, 70]] });
 for (const [k, a, b, h] of [['LNi', 'RN', 'Nin', 0], ['LEi', 'RE', 'Ein', 1], ['LSi', 'RS', 'Sin', 2], ['LWi', 'RW', 'Win', 3]]) { road(k, a, h, [], b, h, 'main', { limit: 70, noBike: true, lead: 20 }); road(k + 'x', b, h, [], b[0] + 'out', h, 'main', { limit: 70, noBike: true, lead: 20, ext: { bridge: nodeByKey[b].inter } }); }
-road('G1', 'RN', 1, [[110, -430], [165, -470], [335, -470], [410, -395], [500, -400], [560, -345]], 'RE', 2, 'side', { r: 60 });
+road('G1', 'RN', 1, [[110, -430], [165, -470], [335, -470], [410, -395], [500, -395], [560, -345]], 'RE', 2, 'side', { r: 60 });
 road('G2', 'RE', 2, [[560, -165], [618, -105], [590, -15], [590, 130]], 'BE', 2, 'main', { r: 55 });
 road('G3', 'BE', 2, [[560, 392], [490, 442], [395, 395], [300, 470]], 'RS', 3, 'main', { r: 58 });
 road('G4', 'RS', 3, [[120, 470], [70, 512], [-90, 512], [-165, 432], [-300, 440], [-350, 500], [-440, 470], [-470, 400]], 'RW', 0, 'main', { r: 48 });
@@ -218,8 +218,18 @@ road('G6', 'BW', 0, [[-470, -150], [-540, -215], [-430, -290], [-470, -370], [-4
 road('GV', 'V1', 1, [], 'V2', 1, 'main', { limit: 50, ext: { village: true } });
 road('GP', 'V1', 0, [[-330, -478, 16], [-180, -478, 16]], 'V2', 2, 'play', { limit: 7, lead: 14, ext: { village: true, zebra: .5 } });
 road('G7', 'V2', 1, [[-126, -430], [-80, -408]], 'RN', 1, 'side', { r: 40 });
+// Äußerer Landstraßenring jenseits der Autobahn, an jeder Anschlussstelle angebunden
+for (const [k, c, x, z, o] of [['ON', 'Nout', 0, -770], ['OE', 'Eout', 930, -228], ['OS', 'Sout', 188, 830], ['OW', 'Wout', -830, 290, { round: true }]]) { const y = nodeByKey[c].y; mkNode(k, x, z, { ...o, y: clamp(baseH(x, z), y - 5, y + 5) }); }
+for (const [k, a, b, h] of [['SN', 'Nout', 'ON', 0], ['SE', 'Eout', 'OE', 1], ['SS', 'Sout', 'OS', 2], ['SW', 'Wout', 'OW', 3]]) road(k, a, h, [], b, h, 'side', { limit: 70, noBike: true });
+road('H1', 'ON', 1, [[110, -770], [190, -820], [440, -820], [520, -760], [690, -760], [830, -700], [870, -600], [960, -520], [900, -400], [930, -310]], 'OE', 2, 'main', { r: 60 });
+road('H2', 'OE', 2, [[930, -130], [880, -30], [880, 190], [950, 270], [950, 440], [870, 540], [890, 640], [790, 760], [690, 830], [490, 830], [390, 780], [300, 830]], 'OS', 3, 'main', { r: 60 });
+road('H3', 'OS', 3, [[90, 830], [-30, 780], [-230, 780], [-300, 850], [-520, 850], [-600, 770], [-740, 740], [-800, 640], [-770, 520], [-830, 420]], 'OW', 0, 'main', { r: 60, ext: { ort: 'dorf2' } });
+road('H4', 'OW', 0, [[-830, 190], [-780, 120], [-780, -60], [-850, -160], [-850, -340], [-770, -430], [-810, -560], [-720, -690], [-600, -760], [-420, -760], [-330, -700], [-240, -810], [-120, -770]], 'ON', 1, 'main', { r: 60 });
+// Ziele an Landstraßen: Kante, Lage, halbe Länge der ebenen Stelle
+const LANDORT = { hof: ['G4', -12, 512], see: ['G3', 560, 300], burg: ['G1', 252, -470], muehle: ['G1', 456, -395], kletter: ['G6', -470, -103], flug: ['H1', 315, -820, 90], stern: ['H4', -510, -760], wild: ['H4', -850, -250], park: ['H3', -130, 780, 50], baeck: ['H3', -410, 850, 95], camp: ['H2', 950, 355], reit: ['H2', 590, 830, 40] };
 const edgeByKey = Object.fromEntries(edges.map(e => [e.key, e]));
 { const z = (k, a) => edgeByKey[k].zones = a; const L = k => edgeByKey[k].len; // Tempo entlang der Straße, gemessen ab dem Anfangsknoten
+  { const e = edgeByKey.H3, at = x => { let b = 0; e.pts.forEach((p, i) => { if (Math.hypot(p[0] - x, p[1] - 850) < Math.hypot(e.pts[b][0] - x, e.pts[b][1] - 850)) b = i; }); return e.cl[b]; }; z('H3', [[0, 100], [at(-318), 50], [at(-502), 100]]); }
   z('G6', [[0, 100], [L('G6') - 60, 50]]); z('G7', [[0, 50], [55, 70]]); z('G4', [[0, 100], [95, 70], [285, 100]]); }
 // ---- Höhenverlauf der Landstraßen und Rampen
 for (const e of edges) if (e.kind !== 'city' && !e.ycalc) {
@@ -232,7 +242,7 @@ for (const e of edges) if (e.kind !== 'city' && !e.ycalc) {
     y = y.map((v, i) => { const s = i * st, w = Math.min(70, e.len * .42); v = Math.max(v, P[i][1] > RIV0 - 30 && P[i][1] < RIV1 + 30 ? 1.3 : 0); const k0 = 1 - smooth((s - 18) / w), k1 = 1 - smooth((e.len - s - 18) / w); return lerp(lerp(v, ya, k0), yb, k1); });
     if (e.a.city || e.b.city) y = y.map((v, i) => i * st < OUT + 4 ? 0 : v * smooth((i * st - OUT - 4) / 60));
     // Ebene Stelle vor Zielen an der Landstraße
-    for (const [ek, x, z] of [['G4', -12, 512], ['G3', 560, 300], ['G1', 252, -470]]) if (e.key === ek) { const q = P.reduce((b, p, i) => Math.hypot(p[0] - x, p[1] - z) < Math.hypot(P[b][0] - x, P[b][1] - z) ? i : b, 0), yq = clamp(y[q], 2, 15); y = y.map((v, i) => lerp(yq, v, smooth((Math.abs(i - q) * st - 24) / 60))); }
+    for (const [ek, x, z, w = 24] of Object.values(LANDORT)) if (e.key === ek) { const q = P.reduce((b, p, i) => Math.hypot(p[0] - x, p[1] - z) < Math.hypot(P[b][0] - x, P[b][1] - z) ? i : b, 0), yq = clamp(y[q], 2, 15); y = y.map((v, i) => lerp(yq, v, smooth((Math.abs(i - q) * st - w) / 60))); }
     // Eben über die Gleise
     { const q = P.findIndex((p, i) => i && (p[1] - RAIL.z) * (P[i - 1][1] - RAIL.z) <= 0); if (q > 0 && P[q][0] > RAIL.x0 && P[q][0] < RAIL.x1) y = y.map((v, i) => { const m = Math.max(0, Math.abs(i - q) * st - 16); return Math.min(lerp(1.3, v, smooth(m / 50)), 1.3 + m * .075); }); }
     // Steigung höchstens 9 Prozent, Anfang und Ende bleiben auf Knotenhöhe
@@ -250,7 +260,7 @@ function pose(d, t, lat, out = {}) {
 function limAt(d, t) { const e = d.edge; if (!e.zones) return e.limit; const f = d.fwd ? t : e.len - t; let l = e.zones[0][1]; for (const [s, v] of e.zones) if (f >= s) l = v; return l; }
 const isSolid = (e, f) => e.solid.some(([a, b]) => f > a && f < b);
 // ---- Vorfahrt an den Knoten
-const ctrlLand = { RN: ['main', 'stop', 'main', 'yield'], RE: ['stop', 'main', 'yield', 'main'], BW: ['main', 'yield', 'main', 'main'], BE: ['main', 'main', 'main', 'yield'], V1: ['play', 'main', 'main', 'main'], V2: ['play', 'main', 'main', 'main'] };
+const ctrlLand = { RN: ['main', 'stop', 'main', 'yield'], RE: ['stop', 'main', 'yield', 'main'], BW: ['main', 'yield', 'main', 'main'], BE: ['main', 'main', 'main', 'yield'], V1: ['play', 'main', 'main', 'main'], V2: ['play', 'main', 'main', 'main'], ON: [null, 'main', 'yield', 'main'], OE: ['main', null, 'main', 'yield'], OS: ['yield', 'main', null, 'main'] };
 for (const n of nodes) {
   if (n.link) { n.type = 'link'; continue; }
   const A = n.arms.filter(Boolean), B = A.filter(a => a.edge.cls !== 'play'), mains = B.filter(a => a.edge.cls === 'main').length;
@@ -339,7 +349,7 @@ function locate(x, z, y = null) { // nächste Straße, Kreuzungsbereich, Fahrbah
   return r;
 }
 // Bahnübergänge
-for (const e of edges) if (e.kind === 'city' || e.kind === 'land') for (let k = 1; k < e.pts.length; k++) { const a = e.pts[k - 1], b = e.pts[k]; if ((a[1] - RAIL.z) * (b[1] - RAIL.z) < 0) { const t = (RAIL.z - a[1]) / (b[1] - a[1]); e.rail = { at: lerp(e.cl[k - 1], e.cl[k], t) }; } }
+for (const e of edges) if (e.kind === 'city' || e.kind === 'land') for (let k = 1; k < e.pts.length; k++) { const a = e.pts[k - 1], b = e.pts[k]; if ((a[1] - RAIL.z) * (b[1] - RAIL.z) < 0) { const t = (RAIL.z - a[1]) / (b[1] - a[1]), x = lerp(a[0], b[0], t); if (x > RAIL.x0 && x < RAIL.x1) e.rail = { at: lerp(e.cl[k - 1], e.cl[k], t) }; } }
 // ---------------------------------------------------------------- Ziele
 const targets = [
   ['eis', 'Eisdiele', 'zur Eisdiele', 'h2,2', 3], ['pizza', 'Pizzeria', 'zur Pizzeria', 'v4,2', 2], ['schule', 'Schule', 'zur Schule', 'v2,1', 2],
@@ -347,13 +357,20 @@ const targets = [
   ['kino', 'Kino', 'zum Kino', 'h4,2', 3], ['spiel', 'Spielzeugladen', 'zum Spielzeugladen', 'h0,4', 3], ['bad', 'Schwimmbad', 'zum Schwimmbad', 'v6,4', 0],
   ['bahn', 'Bahnhof', 'zum Bahnhof', 'h3,5', 3], ['zoo', 'Zoo', 'zum Zoo', 'v0,0', 2], ['sport', 'Fußballstadion', 'zum Fußballstadion', 'h1,5', 1],
   ['rathaus', 'Rathaus', 'zum Rathaus', 'h3,0', 3], ['werk', 'Werkstatt', 'zur Werkstatt', 'h2,4', 1], ['kiga', 'Kindergarten', 'zum Kindergarten', 'h6,1', 1],
-  ['hof', 'Bauernhof', 'zum Bauernhof', 'G4', 3, [-12, 512]], ['see', 'Badesee', 'zum Badesee', 'G3', 2, [560, 300]], ['burg', 'Burg', 'zur Burg', 'G1', 1, [252, -470]], ['dorf', 'Dorfgasthof', 'zum Dorfgasthof', 'GV', 1, [-255, -430]],
-].map(([id, name, zu, ek, h, at]) => {
+  ['hof', 'Bauernhof', 'zum Bauernhof', 'G4', 3], ['see', 'Badesee', 'zum Badesee', 'G3', 2], ['burg', 'Burg', 'zur Burg', 'G1', 1],
+  ['muehle', 'Windmühle', 'zur Windmühle', 'G1', 3], ['kletter', 'Kletterwald', 'zum Kletterwald', 'G6', 0], ['flug', 'Flugplatz', 'zum Flugplatz', 'H1', 3], ['stern', 'Sternwarte', 'zur Sternwarte', 'H4', 3], ['wild', 'Wildpark', 'zum Wildpark', 'H4', 0],
+  ['park', 'Freizeitpark', 'zum Freizeitpark', 'H3', 3], ['baeck', 'Dorfbäckerei', 'zur Dorfbäckerei', 'H3', 1], ['camp', 'Campingplatz', 'zum Campingplatz', 'H2', 2], ['reit', 'Reiterhof', 'zum Reiterhof', 'H2', 1],
+  ['dorf', 'Dorfgasthof', 'zum Dorfgasthof', 'GV', 1, [-255, -430]],
+].map(([id, name, zu, ek, h, at]) => { if (LANDORT[id]) at = LANDORT[id].slice(1, 3);
   const e = edgeByKey[ek]; if (!e) throw new Error('Kante fehlt ' + ek); let d = e.fw.h === h ? e.fw : e.bw, t0 = d.len / 2; if (at) { const p = project(e, ...at); d = Math.round(p.fx) === DX[h] && Math.round(p.fz) === DZ[h] ? e.fw : e.bw; t0 = d.fwd ? p.along : e.len - p.along; }
   if (!at && d.h !== h) throw new Error('Ziel quer zur Straße ' + id); if (!d.ok) throw new Error('Ziel gegen Einbahnstraße ' + id); const c = pose(d, t0, 0);
   const t = { id, name, zu, d, edge: e, h, land: !!at, y: c.y, fx: DX[h], fz: DZ[h], rx: -DZ[h], rz: DX[h], at: t0 };
   t.bay = { L: 13, x: c.x + t.rx * (HALF + 1.45), z: c.z + t.rz * (HALF + 1.45) }; d.target = t; return t;
 });
+// Wegweiser: Kante -> Beschriftung in Richtung der Kante, gegen die Richtung
+const WEG = { LN: ['bahn', 'stadt'], LE: ['bahn', 'stadt'], LS: ['bahn', 'stadt'], LW: ['bahn', 'stadt'], LB: [null, 'stadt'], LO: [null, 'stadt'], LNi: ['bahn'], LEi: ['bahn'], LSi: ['bahn'], LWi: ['bahn'], G1: ['burg', 'muehle'], G3: ['see', 'see'], G4: ['hof', 'hof'], G6: ['kletter'], G7: [null, 'dorf'],
+  LNix: ['stern', 'stadt'], LEix: ['camp', 'stadt'], LSix: ['park', 'stadt'], LWix: ['wild', 'stadt'], SN: ['stern', 'stadt'], SE: ['camp', 'stadt'], SS: ['park', 'stadt'], SW: ['wild', 'stadt'], H1: ['flug', 'flug'], H2: ['camp', 'reit'], H3: ['park', 'dorf2'], H4: ['wild', 'stern'] };
+const wegAn = q => { const K = []; if (q.kind === 'land' && q.cls !== 'play' && q.ok && !q.b.city && q.len > 90) for (const o of q.b.arms) if (o && o.edge !== q.edge && o.out.ok && WEG[o.edge.key]) { const g = WEG[o.edge.key][o.out.fwd ? 0 : 1], m = (o.h - q.he + 4) % 4; if (g) K.push(['weg_' + g + m, m]); } return K.sort((a, b) => a[1] - b[1]).map(k => k[0]); };
 const targetById = Object.fromEntries(targets.map(t => [t.id, t]));
 // ---------------------------------------------------------------- Navigation
 let bahnBonus = 1; // kleiner als 1: das Navi fährt lieber über die Autobahn

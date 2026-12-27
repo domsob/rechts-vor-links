@@ -40,6 +40,13 @@ const LOGO = {
   aehre(c, f) { zug(c, 'M0 46V-20', 5, f); oval(c, 0, -34, 7, 13, 0, f); for (const y of [-18, 0, 18]) for (const s of [-1, 1]) oval(c, s * 15, y, 7, 14, s * .7, f); },
   boot(c, f) { form(c, 'M-4 -46V10H-36zM4 -34L32 10H4z', f); form(c, 'M-42 16H42Q34 34 20 34H-22Q-36 34 -42 16z', f); zug(c, 'M-40 44q10 -8 20 0t20 0t20 0t20 0', 5, f); },
   burg(c, f, b) { form(c, 'M-42 40V-20H-34V-12H-28V-20H-20V-4H-14V-44H-6V-36H6V-44H14V-4H20V-20H28V-12H34V-20H42V40z', f); form(c, 'M-10 40V22Q0 10 10 22V40z', b); kiste(c, -4, -24, 8, 14, 3, b); },
+  muehle(c, f, b) { form(c, 'M-13 -14H13L22 44H-22z', f); form(c, 'M-16 -14Q0 -34 16 -14z', f); kiste(c, -6, 24, 12, 20, 2, b); c.save(); c.translate(0, -16); c.rotate(.5); for (let k = 0; k < 4; k++) { c.rotate(Math.PI / 2); zug(c, 'M0 0V-34', 4, f); c.strokeStyle = b; kiste(c, 2, -34, 11, 24, 1, f); } c.restore(); kreis(c, 0, -16, 5, b); },
+  flieger(c, f, b) { c.save(); c.rotate(.6); form(c, 'M-7 40V-30Q0 -52 7 -30V40z', f); form(c, 'M-48 4V-10L-7 -18H7L48 -10V4H7L-7 4z', f); form(c, 'M-20 44V34L0 26L20 34V44z', f); kiste(c, -4, -30, 8, 10, 3, b); c.restore(); },
+  stern(c, f, b) { form(c, 'M-38 12A38 38 0 0 1 38 12z', f); kiste(c, -40, 16, 80, 26, 2, f); form(c, 'M2 -26L12 -28L20 12H6z', b); c.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 5 : 12; c.lineTo(-30 + Math.cos(a) * r, -32 + Math.sin(a) * r); } c.fillStyle = f; c.fill(); },
+  riesenrad(c, f, b) { zug(c, 'M0 -8L-24 44M0 -8L24 44M-30 44H30', 6, f); c.strokeStyle = f; c.lineWidth = 5; c.beginPath(); c.arc(0, -8, 32, 0, 7); c.stroke(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; zug(c, `M0 -8L${Math.cos(a) * 32} ${-8 + Math.sin(a) * 32}`, 2.5, f); kreis(c, Math.cos(a) * 32, -8 + Math.sin(a) * 32, 7.5, f); } kreis(c, 0, -8, 6, f); },
+  zelt(c, f, b) { form(c, 'M0 -36L46 38H-46z', f); form(c, 'M0 -10L18 38H-18z', b); zug(c, 'M0 -36L-7 -46M0 -36L7 -46', 5, f); },
+  hufeisen(c, f, b) { zug(c, 'M-20 40C-46 4 -36 -36 0 -36S46 4 20 40', 17, f); for (const [x, y] of [[-29, 16], [-30, -8], [-16, -30], [16, -30], [30, -8], [29, 16]]) kreis(c, x, y, 3.4, b); },
+  baum(c, f, b) { kiste(c, -6, 6, 12, 40, 2, f); kreis(c, 0, -20, 24, f); kreis(c, -20, -4, 17, f); kreis(c, 20, -4, 17, f); zug(c, 'M-44 26Q0 40 44 26', 4, f); zug(c, 'M-26 -6Q0 6 26 -6', 4, b); },
   hirsch(c, f) { form(c, 'M-12 0L-30 -6L-14 10Q-12 34 0 46Q12 34 14 10L30 -6L12 0z', f); for (const s of [-1, 1]) zug(c, `M${s * 7} 0Q${s * 10} -18 ${s * 30} -22Q${s * 40} -28 ${s * 38} -46M${s * 14} -17Q${s * 14} -30 ${s * 10} -42M${s * 27} -21Q${s * 27} -32 ${s * 23} -42`, 6, f); },
 };
 const SERIF = 'Georgia, "Times New Roman", serif', PALA = '"Palatino Linotype", Palatino, Georgia, serif', HAND = '"Segoe Script", "Brush Script MT", "Snell Roundhand", cursive', RUND = '"Century Gothic", "Trebuchet MS", Futura, sans-serif', KLAR = '"Segoe UI", "Helvetica Neue", Arial, sans-serif', FETT = '"Arial Black", Impact, sans-serif';
@@ -77,6 +84,11 @@ const ZIELE = {
   kiga: ['Sonnenkäfer', 'Städtischer Kindergarten', 'sonne', RUND, '#fff4d6', '#c93c74', '#c93c74', '#ffd24a', 'putz'], hof: ['Hof Müller', 'Bauernhof · Milch · Eier · Kartoffeln', 'aehre', SERIF, '#5d3320', '#ffe6bd', '#5d3320', '#f0c35c', 'holz'],
   see: [() => Ort.see, 'Badesee · Strandbad · Bootsverleih', 'boot', RUND, '#1a6f9c', '#ffffff', '#1a6f9c', '#ffffff', 'holz'], burg: [() => Ort.burg, 'Museum · Führungen · Falknerei', 'burg', PALA, '#4a4d55', '#f3e6c4', '#4a4d55', '#e3c67e', 'rahmen'],
   dorf: ['Zum Goldenen Hirsch', 'Dorfgasthof · Gute Küche · Zimmer', 'hirsch', SERIF, '#23452f', '#f3d17a', '#23452f', '#f3d17a', 'rahmen'],
+  muehle: ['Windmühle Flinkwind', 'Mühlenmuseum · Mehl · Kuchen', 'muehle', SERIF, '#3b4a63', '#fbeecb', '#3b4a63', '#f0cd7c', 'rahmen'], kletter: ['Wipfelwerk', 'Kletterwald · Seilbahn · Baumhäuser', 'baum', RUND, '#5b3d22', '#fff0cf', '#ffffff', '#5a8f34', 'holz'],
+  flug: ['Flugplatz Lerchenfeld', 'Rundflüge · Segelflug · Café', 'flieger', KLAR, '#eef4f8', '#1f4a75', '#ffffff', '#d8452f', 'leucht'], stern: ['Sternwarte Nachtblick', 'Teleskop · Planetarium', 'stern', PALA, '#1b2350', '#ffe9a8', '#1b2350', '#ffd968', 'glatt'],
+  wild: ['Wildpark Eichengrund', 'Rehe · Hirsche · Wildschweine', 'hirsch', SERIF, '#4a3420', '#f7e3b4', '#ffffff', '#6d8a34', 'holz'], park: ['Wirbelland', 'Freizeitpark · Riesenrad · Achterbahn', 'riesenrad', FETT, '#c22f6d', '#fff3b8', '#c22f6d', '#ffd43f', 'birnen'],
+  baeck: ['Landbäckerei Krume', () => 'Bäckerei in ' + Ort.dorf2, 'brot', SERIF, '#7a4a22', '#fff0d2', '#7a4a22', '#f5cf8a', 'holz'], camp: ['Camping Seewiese', 'Campingplatz · Zelte · Wohnwagen', 'zelt', RUND, '#2b7a63', '#ffffff', '#2b7a63', '#ffd86a', 'putz'],
+  reit: ['Reiterhof Sattelfest', 'Ponys · Reitschule · Kutschfahrten', 'hufeisen', PALA, '#6b2f22', '#ffe9c9', '#6b2f22', '#efc98a', 'rahmen'],
 };
 const jetzt = s => typeof s === 'function' ? s() : s;
 const mische = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
@@ -126,7 +138,7 @@ function ladenAtlas(c) { // freie Bereiche des Atlas: links unter den Schildern,
   const yR = Math.ceil(Object.keys(panels).length / 4) * 256, yL = 2048 + Math.ceil((Object.keys(signDraw).length - 16) / 8) * 256;
   const zonen = { a: [0, 512, 2048], b: [2048, yR, ATLH], c: [0, yL, ATLH] }, lage = {};
   const feld = (key, zs, w, h, male) => { for (const z of zs) { const Z = zonen[z], n = 2048 / w | 0, L = lage[z] ||= { y: Z[1], i: 0, h: 0, n: 0 }; let { y, i } = L; if (L.h !== h || L.n !== n || i >= n) { y += i || L.i ? L.h : 0; i = 0; } if (y + h > Z[2]) continue; Object.assign(L, { y, i: i + 1, h, n }); const x = Z[0] + i * w, f = () => { c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); const r = male(c, w, h); c.restore(); return r; }; const r = f(); atlasUV[key] = [(x + 2) / ATLAS, 1 - (y + h - 2) / ATLH, (x + w - 2) / ATLAS, 1 - (y + 2) / ATLH]; return { f, r, x, y }; } throw new Error('Atlas voll: ' + key); };
-  for (const t of targets) { const D = ZIELE[t.id], q = feld('t_' + t.id, 'ab', 1024, 176, (c, w, h) => tafel(c, w, h, 940, D)); if (D.some(s => typeof s === 'function')) Ort.redraw.push(q.f); }
+  for (const t of targets) { const D = ZIELE[t.id], q = feld('t_' + t.id, 'acb', 1024, 176, (c, w, h) => tafel(c, w, h, 940, D)); if (D.some(s => typeof s === 'function')) Ort.redraw.push(q.f); }
   SHOPS.forEach((D, i) => { const q = feld('shop' + i, 'b', 1024, 128, (c, w, h) => tafel(c, w, h, 640, D)), [x, y, r] = q.r; LOGOUV[i] = [(q.x + x - r) / ATLAS, 1 - (q.y + y + r) / ATLH, (q.x + x + r) / ATLAS, 1 - (q.y + y - r) / ATLH]; });
   SHOPS.forEach((D, i) => feld('fenster' + i, 'cb', 512, 256, (c, w, h) => fenster(c, w, h, i))); feld('offen', 'ab', 256, 96, tuerSchild);
 }

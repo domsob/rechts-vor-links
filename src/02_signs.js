@@ -63,12 +63,12 @@ function bake(c, n, red) { rr(c, 72, 4, 112, 248, 6, red ? '#fff' : '#0a56a8', r
 const F2 = 'Arial, sans-serif', fit = (c, s, x, y, z, w, f) => { c.font = `bold ${z}px ${F2}`; while (c.measureText(s).width > w) c.font = `bold ${--z}px ${F2}`; txt(c, s, x, y, z, f); };
 const panels = {};
 const mkOrt = k => { panels['ort_' + k] = c => { rr(c, 4, 4, 504, 248, 14, '#ffcc00', '#111'); fit(c, Ort[k], 256, 108, 74, 450, '#111'); const K = Ort.kreis, i = K.length > 26 ? K.lastIndexOf(' ') : -1; if (i < 0) fit(c, K, 256, 192, 36, 440, '#111'); else { fit(c, K.slice(0, i), 256, 176, 34, 440, '#111'); fit(c, K.slice(i + 1), 256, 214, 34, 440, '#111'); } }; panels['ortx_' + k] = c => { rr(c, 4, 4, 504, 248, 14, '#ffcc00', '#111'); fit(c, Ort[k], 256, 132, 74, 450, '#111'); cross(c, 34, 226, 478, 30); }; };
-mkOrt('stadt'); mkOrt('dorf'); // Namen kommen aus Ort (02a_orte.js)
+mkOrt('stadt'); mkOrt('dorf'); mkOrt('dorf2'); // Namen kommen aus Ort (02a_orte.js)
 const pfeil = (c, dir, f) => { // 0 geradeaus, 1 rechts, 3 links
   c.fillStyle = f; c.save(); c.translate(dir === 1 ? 452 : 60, 128); c.rotate(dir === 0 ? -Math.PI / 2 : dir === 1 ? 0 : Math.PI); c.beginPath(); c.moveTo(-34, -11); c.lineTo(4, -11); c.lineTo(4, -32); c.lineTo(38, 0); c.lineTo(4, 32); c.lineTo(4, 11); c.lineTo(-34, 11); c.closePath(); c.fill(); c.restore(); };
 const mkWeg = (key, name, dir, blue) => { panels[key] = c => { rr(c, 4, 60, 504, 136, 14, blue ? '#0a56a8' : '#ffcc00', blue ? '#fff' : '#111'); fit(c, Ort[name] || name, dir === 1 ? 216 : 292, 131, 54, 350, blue ? '#fff' : '#111'); pfeil(c, dir, blue ? '#fff' : '#111'); }; return key; };
 for (const c of CROSS) { panels['ausf_' + c.k] = q => { rr(q, 4, 4, 504, 248, 16, '#0a56a8', '#fff'); fit(q, Ort.stadt, 210, 88, 58, 330, '#fff'); fit(q, c.name, 210, 170, 58, 330, '#fff'); q.save(); q.translate(16, 6); q.rotate(0); pfeil(q, 1, '#fff'); q.restore(); }; panels['ank_' + c.k] = q => { rr(q, 4, 4, 504, 248, 16, '#0a56a8', '#fff'); fit(q, Ort.stadt + '-' + c.name, 256, 92, 56, 440, '#fff'); txt(q, '300 m', 256, 178, 62, '#fff'); }; }
-for (const [k, n, b] of [['stadt', 'stadt'], ['bahn', 'Autobahn', 1], ['dorf', 'dorf'], ['burg', 'burg'], ['see', 'see'], ['hof', 'Bauernhof']]) for (const d of [0, 1, 3]) mkWeg('weg_' + k + d, n, d, b);
+for (const k of new Set(dedges.flatMap(wegAn))) { const z = k.slice(4, -1); mkWeg(k, ['stadt', 'dorf', 'dorf2', 'burg', 'see'].includes(z) ? z : z === 'bahn' ? 'Autobahn' : targetById[z].name, +k.at(-1), z === 'bahn'); } // nur die Wegweiser, die auch irgendwo stehen
 panels.ausfahrt = c => { rr(c, 4, 50, 504, 156, 16, '#0a56a8', '#fff'); txt(c, 'Ausfahrt', 210, 131, 78, '#fff'); c.save(); c.translate(452, 128); c.rotate(-Math.PI / 4); c.translate(-452, -128); pfeil(c, 1, '#fff'); c.restore(); };
 function txt(c, s, x, y, size, f, font = 'Arial, sans-serif', w = 'bold') { c.fillStyle = f; c.font = `${w} ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y); }
 function circ(c, r, f) { c.fillStyle = f; c.beginPath(); c.arc(128, 128, r, 0, 7); c.fill(); }
@@ -84,7 +84,7 @@ function signCanvas(k) { const cv = document.createElement('canvas'); cv.width =
 const signURL = {}; const signImg = k => signURL[k] || (signURL[k] = signCanvas(k).toDataURL());
 
 // Gemeinsamer Texturatlas: oben Verkehrsschilder, unten Ladenschilder
-const ATLAS = 4096, ATLH = 4096, atlasUV = {};
+const ATLAS = 4096, ATLH = 5376, atlasUV = {};
 function buildAtlas() {
   const cv = document.createElement('canvas'); cv.width = ATLAS; cv.height = ATLH; const c = cv.getContext('2d');
   Object.keys(signDraw).forEach((k, i) => { const x = i % 8 * 256, y = i < 16 ? Math.floor(i / 8) * 256 : 2048 + Math.floor((i - 16) / 8) * 256; c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, 256, 256); c.clip(); signDraw[k](c); c.restore(); atlasUV[k] = [(x + 1) / ATLAS, 1 - (y + 255) / ATLH, (x + 255) / ATLAS, 1 - (y + 1) / ATLH]; });

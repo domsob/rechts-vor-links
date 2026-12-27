@@ -6,7 +6,7 @@
 
 Ohne Internet geht es auch: Repo herunterladen und `index.html` doppelklicken.
 
-Erst das Auto auf der Hebebühne umbauen, dann zu einem zufälligen Ziel fahren: durch die Stadt, über Landstraßen und über die Autobahn. Wer eine Verkehrsregel missachtet, bekommt Besuch von der Polizei und eine Zeitstrafe. Vor der Fahrt wählbar: Schwierigkeit, Tageszeit und Strecke.
+Erst das Auto auf der Hebebühne umbauen, dann zu einem zufälligen Ziel fahren: durch die Stadt, über Landstraßen und über die Autobahn. Draußen liegen zum Beispiel Burg, Flugplatz, Freizeitpark, Sternwarte und Reiterhof. Es gibt drei Sterne: angekommen, ohne Verstoß und sparsam gefahren. Für den dritten zählt nur die Fahrweise, das Blatt neben der Uhr zeigt den Stand. Wer eine Verkehrsregel missachtet, bekommt Besuch von der Polizei und eine Zeitstrafe. Vor der Fahrt wählbar: Schwierigkeit, Tageszeit und Strecke.
 
 ![Werkstatt: ein blaues Auto mit Kulleraugen auf der Hebebühne](bilder/werkstatt.jpg)
 
